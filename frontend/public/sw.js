@@ -1,5 +1,5 @@
-const CACHE = 'nha-tro-static-v3';
-const OFFLINE = '/offline.html';
+const CACHE = 'nha-tro-static-v4';
+const OFFLINE = '/pwa/offline.html';
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([OFFLINE, '/manifest.json', '/icons/icon-192x192.png?v=sunsilk-s1', '/icons/icon-512x512.png?v=sunsilk-s1', '/icons/apple-touch-icon.png?v=sunsilk-s1'])));
   self.skipWaiting();

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../services/supabase'
 import { money } from './TenantBillingFlow'
+
+type PaymentArea = { id: string; ten: string; thanh_toan_tu_dong: boolean; ma_bin_ngan_hang: string | null; so_tai_khoan: string | null; ten_tai_khoan: string | null }
 
 type Transaction = { id: number; tai_khoan: string; noi_dung: string; so_tien: number; da_phan_bo: number; trang_thai: string; ghi_chu: string | null; tao_luc: string }
 export function BankTransactions() {
@@ -9,13 +12,27 @@ export function BankTransactions() {
   const [loading, setLoading] = useState(true)
   const [revision, setRevision] = useState(0)
   const [page, setPage] = useState(0)
-  const [pendingOnly, setPendingOnly] = useState(true)
+  const [filter, setFilter] = useState('can_doi_soat')
+  const [areas, setAreas] = useState<PaymentArea[]>([])
+  const [configError, setConfigError] = useState('')
+  const [configLoading, setConfigLoading] = useState(true)
+  useEffect(() => {
+    let cancelled = false
+    setConfigLoading(true)
+    void supabase.from('khu_tro').select('id,ten,thanh_toan_tu_dong,ma_bin_ngan_hang,so_tai_khoan,ten_tai_khoan').order('ten').then(({ data, error }) => {
+      if (cancelled) return
+      setConfigError(error ? 'Chưa tải được cấu hình thanh toán.' : '')
+      setAreas(data ?? [])
+      setConfigLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [revision])
   useEffect(() => {
     let cancelled = false
     async function load() {
       setLoading(true); setError('')
       let query = supabase.from('giao_dich_ngan_hang').select('*').order('tao_luc', { ascending: false }).order('id').range(page * 20, page * 20 + 19)
-      if (pendingOnly) query = query.eq('trang_thai', 'can_doi_soat')
+      if (filter) query = query.eq('trang_thai', filter)
       const result = await query
       if (cancelled) return
       if (result.error) setError('Không tải được giao dịch ngân hàng. Hãy kiểm tra kết nối và cấu hình dữ liệu.')
@@ -24,10 +41,19 @@ export function BankTransactions() {
     }
     void load()
     return () => { cancelled = true }
-  }, [revision, page, pendingOnly])
-  return <section className="meter-card"><h2>Giao dịch ngân hàng</h2><p className="my-3 text-sm text-gray-600">Khoản chuyển đúng mã hóa đơn được tự ghi nhận. Kiểm tra khoản dư hoặc nội dung không khớp tại đây.</p>
-    <div className="my-4 flex gap-4"><label><input type="checkbox" checked={pendingOnly} onChange={e => { setPendingOnly(e.target.checked); setPage(0) }} /> Chỉ hiện khoản cần đối soát</label><button className="underline" onClick={() => setRevision(n => n + 1)}>Làm mới</button></div>
-    {error && <p role="alert">{error}</p>}{loading ? <p>Đang tải…</p> : !error && <>{!rows.length && <p>Chưa có giao dịch phù hợp.</p>}{rows.map(row => <TransactionCard key={`${row.id}-${revision}`} row={row} onSaved={() => setRevision(n => n + 1)} />)}<div className="mt-4 flex gap-4"><button disabled={page === 0} onClick={() => setPage(n => n - 1)}>← Trước</button><span>Trang {page + 1}</span><button disabled={rows.length < 20} onClick={() => setPage(n => n + 1)}>Sau →</button></div></>}
+  }, [revision, page, filter])
+  return <section className="meter-card"><h2>Thanh toán ngân hàng · SePay</h2><p className="my-3 text-sm text-gray-600">Khi kết nối SePay được cấu hình và bật cho khu trọ, tiền chuyển đúng tài khoản và mã hóa đơn được tự ghi nhận. Khoản dư hoặc không khớp được giữ lại để đối soát.</p>
+    <div className="my-4 rounded-xl border border-emerald-100 bg-emerald-50 p-4">
+      <h3 className="font-semibold">Cấu hình theo khu trọ</h3>
+      {configLoading ? <p className="mt-2 text-sm">Đang tải cấu hình…</p> : configError ? <p role="alert">{configError}</p> : !areas.length ? <p className="mt-2 text-sm">Chưa có khu trọ.</p> : areas.map(area => {
+        const hasBank = Boolean(area.ma_bin_ngan_hang && area.so_tai_khoan && area.ten_tai_khoan)
+        return <div key={area.id} className="mt-3 flex flex-wrap justify-between gap-2 text-sm"><strong>{area.ten}</strong><span>{!hasBank ? 'Chưa đủ thông tin tài khoản nhận tiền' : area.thanh_toan_tu_dong ? 'Đã bật chế độ tự động' : 'Xác nhận thủ công · Chưa bật SePay'}</span></div>
+      })}
+      <p className="mt-3 text-sm text-gray-600">Trạng thái bật/tắt không xác nhận kết nối ngân hàng đang hoạt động. Chỉ bật tự động sau khi thử nhận giao dịch thành công.</p>
+      <Link to="/khu-phong" className="mt-3 inline-block text-sm text-emerald-900 underline">Cài đặt tài khoản nhận tiền tại Khu & phòng</Link>
+    </div>
+    <div className="my-4 flex gap-4"><label className="text-sm">Trạng thái <select className="rounded-lg border bg-white p-2" value={filter} onChange={e => { setFilter(e.target.value); setPage(0) }}><option value="can_doi_soat">Cần đối soát</option><option value="da_khop">Đã tự khớp hóa đơn</option><option value="da_xu_ly">Đã xử lý đối soát</option><option value="">Tất cả giao dịch</option></select></label><button className="underline" onClick={() => setRevision(n => n + 1)}>Làm mới</button></div>
+    {error && <p role="alert">{error}</p>}{loading ? <p>Đang tải…</p> : !error && <>{!rows.length && <p>{filter === 'can_doi_soat' ? 'Không có khoản cần đối soát. Chọn Tất cả giao dịch để xem tiền đã ghi nhận.' : 'Chưa có giao dịch trong danh sách này. Giao dịch sẽ xuất hiện sau khi hệ thống nhận dữ liệu từ SePay.'}</p>}{rows.map(row => <TransactionCard key={`${row.id}-${revision}`} row={row} onSaved={() => setRevision(n => n + 1)} />)}<div className="mt-4 flex gap-4"><button disabled={page === 0} onClick={() => setPage(n => n - 1)}>← Trước</button><span>Trang {page + 1}</span><button disabled={rows.length < 20} onClick={() => setPage(n => n + 1)}>Sau →</button></div></>}
   </section>
 }
 function TransactionCard({ row, onSaved }: { row: Transaction; onSaved: () => void }) {

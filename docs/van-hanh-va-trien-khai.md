@@ -88,7 +88,7 @@ Mở URL preview, cài ứng dụng nếu trình duyệt hỗ trợ. Mất mạn
 
 ## Phạm vi hiện tại
 
-- Thanh toán bằng QR chuyển khoản và đối soát biên lai; chưa có webhook ngân hàng tự xác nhận đã nhận tiền.
+- Thanh toán QR hỗ trợ xác nhận thủ công hoặc webhook SePay. Chế độ tự động chỉ hoạt động sau khi triển khai webhook, cấu hình secrets và bật theo khu trọ.
 - Ảnh công tơ chụp trực tiếp, chưa tích hợp OCR; nhân sự đối chiếu bằng mắt.
 - Giá thuê tính trọn tháng theo hợp đồng; chưa tính tự động tiền thuê theo ngày hoặc quyết toán hoàn cọc.
 - Thông báo trong app hoạt động với database; SMS và Web Push bên ngoài cần khóa dịch vụ tương ứng.
@@ -153,3 +153,22 @@ Khi triển khai môi trường mới, chạy script lịch trên sau migrations
 - Một lần lưu tạo biên bản, phân bổ cọc và khoản thu thêm vào các hóa đơn, kết thúc hợp đồng và trả phòng về trạng thái trống. Nếu số liệu thay đổi sau khi mở popup, phải tải lại và kiểm tra trước khi xác nhận. Không thể xác nhận trùng hoặc sửa khoản thanh toán sau quyết toán.
 - Chủ trọ/quản trị và người thuê liên quan xem lại biên bản trên hợp đồng đã kết thúc. Hợp đồng cũ chưa có biên bản được hiển thị rõ, không tự tạo số liệu quyết toán lịch sử.
 - Schema nằm trong phần MOVE_OUT_SETTLEMENT của migration 006 và các trigger ngay sau đó; hai thư mục migrations được đồng bộ. Local nâng cấp bổ sung, không reset dữ liệu.
+
+
+## Kết nối SePay khi triển khai
+
+Hiện giữ xác nhận thủ công cho khu chưa bật tự động. Không cần mua dịch vụ để chạy web local.
+
+1. Áp dụng migrations trên Supabase đích và kiểm tra tài khoản nhận tiền tại Khu & phòng. Mỗi khu cần BIN ngân hàng, số tài khoản và tên người nhận.
+2. Đặt bốn secrets ở Supabase Edge Functions: `SEPAY_WEBHOOK_API_KEY` (ngẫu nhiên ít nhất 32 ký tự), `SEPAY_ACCOUNT_NUMBER`, `SEPAY_BANK_BIN`, `SEPAY_GATEWAY` (tên gateway đúng payload SePay). Không đưa secrets vào frontend, Git hoặc biến `VITE_*`.
+3. Từ thư mục `backend`, liên kết đúng project rồi chạy `npx.cmd supabase functions deploy sepay-webhook`. Function đã tắt verify_jwt trong config và tự kiểm tra API Key.
+4. Trên SePay, tạo webhook nhận tiền vào, định dạng JSON, URL `https://PROJECT_ID.supabase.co/functions/v1/sepay-webhook`. Chọn xác thực API Key với giá trị giống secret trên; header là `Authorization: Apikey ...`. Bật gửi lại khi server trả lỗi. Không lọc bỏ giao dịch thiếu mã nếu muốn chúng xuất hiện trong danh sách cần đối soát.
+5. Thử trên project/tài khoản Test Mode riêng: bật tự động cho khu thử, dùng hóa đơn đã phát hành, chuyển đúng nội dung `SS` + 32 ký tự mã. Kiểm tra đúng tiền, thiếu tiền, dư tiền, sai mã và gửi lại cùng ID. Chỉ bật cho khu thật sau khi kiểm tra thành công.
+
+Code hiện xác thực một tài khoản ngân hàng/gateway cho mỗi endpoint. Nhiều khu có thể dùng chung tài khoản đó. Muốn dùng nhiều tài khoản khác nhau phải mở rộng cấu hình backend trước, không chỉ thêm số tài khoản ở giao diện.
+
+Giao dịch đúng mã và tài khoản được ghi nhận tối đa bằng số nợ còn lại. Chuyển thiếu giữ số nợ còn thiếu; chuyển dư giữ phần dư để đối soát; sai mã không tự đoán theo số tiền. Gửi lại cùng ID không ghi nhận lần hai. Người thuê nhận thông báo trong ứng dụng khi tiền được phân bổ. Trạng thái “đã bật” trong giao diện chỉ là cấu hình, không phải kiểm tra sức khỏe kết nối.
+
+Dùng `npm.cmd --prefix backend/tests run test:sepay` từ thư mục gốc để kiểm tra handler. Sau khi nối thật, kiểm tra thêm nhật ký webhook và dữ liệu Supabase; test local không chứng minh ngân hàng đã kết nối.
+
+Tham khảo: https://docs.sepay.vn/tich-hop-webhooks.html

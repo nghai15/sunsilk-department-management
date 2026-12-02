@@ -19,8 +19,5 @@ export default defineConfig(({ mode }) => {
     },
   },
   plugins: [react(), tailwindcss()],
-  build: {
-    rollupOptions: { input: { main: 'index.html', billing: 'kiem-thu-tv4.html' } },
-  },
   }
 })

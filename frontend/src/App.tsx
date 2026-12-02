@@ -1,4 +1,5 @@
-import { Link, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { DemoBillingPage } from './features/billing/DemoBillingPage'
 import IssueManagementPage from './features/issues/IssueManagementPage'
 import IssueReportPage from './features/issues/IssueReportPage'
 import LoginPage from './features/auth/LoginPage'
@@ -20,6 +21,8 @@ import TenantIssuesPage from './features/issues/TenantIssuesPage'
 export default function App() {
   return (
     <Routes>
+      <Route path="/kiem-thu/hoa-don" element={<DemoBillingPage />} />
+      <Route path="/kiem-thu-tv4.html" element={<Navigate to="/kiem-thu/hoa-don" replace />} />
       <Route path="/dang-nhap" element={<LoginPage />} />
       <Route path="/quen-mat-khau" element={<ForgotPasswordPage />} />
       <Route path="/khong-co-quyen" element={<p className="p-6">Bạn không có quyền truy cập trang này.</p>} />
