@@ -86,6 +86,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password,
     })
     if (err) throw new Error('Số điện thoại hoặc mật khẩu không đúng.')
+
+    const { error: revokeError } = await supabase.auth.signOut({ scope: 'others' })
+    if (revokeError) {
+      await supabase.auth.signOut({ scope: 'local' })
+      throw new Error('Không thể đóng các phiên đăng nhập trước. Vui lòng thử lại.')
+    }
   }
 
   const updateProfilePhoto = async (path: string) => {
