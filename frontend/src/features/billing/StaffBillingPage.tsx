@@ -1,7 +1,7 @@
 import { MeterEntryAccess } from './MeterEntryAccess'
 import { BankTransactions } from './BankTransactions'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../services/supabase'
 import { useAuth } from '../auth/useAuth'
 import { money } from './TenantBillingFlow'
@@ -26,8 +26,12 @@ export default function StaffBillingPage() {
   const [tab, setTab] = useState<'bills' | 'review' | 'prices' | 'bank' | 'meterAccess'>('bills')
   const [rows, setRows] = useState<StaffBill[]>([])
   const [page, setPage] = useState(0)
-  const [area, setArea] = useState('')
-  const [month, setMonth] = useState('')
+  const [params, setParams] = useSearchParams()
+  const area = params.get('area') ?? ''
+  const requestedPeriod = params.get('period') ?? ''
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedPeriod) ? requestedPeriod : ''
+  const invoicePeriod = month ? `${month.slice(5)}/${month.slice(0, 4)}` : ''
+  const [areas, setAreas] = useState<{ id: string; ten: string }[]>([])
   const [room, setRoom] = useState('')
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState(billId ?? '')
@@ -51,9 +55,23 @@ export default function StaffBillingPage() {
     void load()
     return () => { cancelled = true }
   }, [revision, user?.id])
-  const areas = [...new Map(rows.filter(b => b.phong_tro).map(b => [b.phong_tro!.khu_tro_id, b.phong_tro!.khu_tro?.ten ?? 'Khu trọ'])).entries()]
+  useEffect(() => {
+    let cancelled = false
+    void supabase.from('khu_tro').select('id, ten').order('ten').then(({ data }) => {
+      if (!cancelled) setAreas(data ?? [])
+    })
+    return () => { cancelled = true }
+  }, [user?.id])
+
+  function setBillingScope(key: 'area' | 'period', value: string) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true })
+  }
   const waiting = (b: StaffBill) => b.la_ban_nhap || b.thanh_toan.some(p => p.trang_thai === 'cho_duyet')
-  const filtered = rows.filter(b => (!area || b.phong_tro?.khu_tro_id === area) && (!month || b.ky.startsWith(month)) && (!room || b.phong_tro?.so_phong.toLowerCase().includes(room.toLowerCase())) && (!filter || (filter === 'draft' ? b.la_ban_nhap : !b.la_ban_nhap && b.trang_thai_thanh_toan === filter)) && (tab !== 'review' || waiting(b)))
+  const filtered = rows.filter(b => (!area || b.phong_tro?.khu_tro_id === area) && (!invoicePeriod || b.thang_nam === invoicePeriod) && (!room || b.phong_tro?.so_phong.toLowerCase().includes(room.toLowerCase())) && (!filter || (filter === 'draft' ? b.la_ban_nhap : !b.la_ban_nhap && b.trang_thai_thanh_toan === filter)) && (tab !== 'review' || waiting(b)))
+  const issued = filtered.filter(b => !b.la_ban_nhap)
   const paid = (b: StaffBill) => b.thanh_toan.filter(p => p.trang_thai === 'da_duyet').reduce((sum, p) => sum + Number(p.so_tien), 0)
   const selectedBill = rows.find(b => b.id === selected)
   useEffect(() => { setPage(0) }, [area, month, room, filter, tab])
@@ -66,8 +84,8 @@ export default function StaffBillingPage() {
   return <div className="tenant-billing"><Link className="bill-link" to="/">← Tổng quan</Link><div className="billing-title"><div><p className="eyebrow">QUẢN LÝ THU TIỀN</p><h1>Hóa đơn & thanh toán</h1><p>{user?.vaiTro === 'quan_ly' ? 'Theo dõi và kiểm tra trong khu được phân công.' : 'Theo dõi công nợ, kiểm tra chỉ số và đối soát thanh toán.'}</p></div></div>
     <nav className="flex flex-wrap gap-2 mb-6" aria-label="Quản lý hóa đơn">{([['bills', 'Hóa đơn'], ['meterAccess', 'Mở nhập bổ sung'], ['review', `Chờ xác nhận (${rows.filter(waiting).length})`], ...(canPrice ? [['bank', 'Giao dịch ngân hàng'], ['prices', 'Đơn giá']] : [])] as [typeof tab, string][]).map(([value, label]) => <button key={value} className={tab === value ? button : `${field} text-gray-600`} onClick={() => { setTab(value); setSelected('') }} aria-pressed={tab === value}>{label}</button>)}</nav>
     {tab === 'meterAccess' ? <MeterEntryAccess /> : tab === 'bank' && canPrice ? <BankTransactions /> : tab === 'prices' && canPrice ? <BillingPrices /> : <>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">{[['Đã thu', money(filtered.reduce((sum, b) => sum + paid(b), 0))], ['Còn phải thu', money(filtered.filter(b => !b.la_ban_nhap).reduce((sum, b) => sum + Math.max(0, Number(b.tong_tien) - paid(b)), 0))], ['Chờ kiểm tra chỉ số', String(filtered.filter(b => b.la_ban_nhap).length)]].map(([label, value]) => <div key={label} className="meter-card"><p className="text-xs text-gray-500">{label}</p><strong className="text-2xl">{value}</strong></div>)}</div>
-      <div className="flex gap-3 flex-wrap mb-5"><label className="text-xs">Khu trọ<select className={`${field} block mt-1`} value={area} onChange={e => setArea(e.target.value)}><option value="">Tất cả khu được xem</option>{areas.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><label className="text-xs">Kỳ hóa đơn<input className={`${field} block mt-1`} type="month" value={month} onChange={e => setMonth(e.target.value)} /></label><label className="text-xs">Phòng<input className={`${field} block mt-1`} placeholder="Tìm số phòng" value={room} onChange={e => setRoom(e.target.value)} /></label><label className="text-xs">Trạng thái<select className={`${field} block mt-1`} value={filter} onChange={e => setFilter(e.target.value)}><option value="">Tất cả</option><option value="draft">Chờ kiểm tra chỉ số</option><option value="chua_thanh_toan">Chưa thanh toán</option><option value="cho_xac_nhan">Chờ đối soát</option><option value="thanh_toan_mot_phan">Thanh toán một phần</option><option value="da_thanh_toan">Đã thanh toán</option><option value="qua_han">Quá hạn</option></select></label></div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">{[['Đã thu', money(issued.reduce((sum, b) => sum + paid(b), 0))], ['Còn phải thu', money(issued.reduce((sum, b) => sum + Math.max(0, Number(b.tong_tien) - paid(b)), 0))], ['Chờ kiểm tra chỉ số', String(filtered.filter(b => b.la_ban_nhap).length)]].map(([label, value]) => <div key={label} className="meter-card"><p className="text-xs text-gray-500">{label}</p><strong className="text-2xl">{value}</strong></div>)}</div>
+      <div className="flex gap-3 flex-wrap mb-5"><label className="text-xs">Khu trọ<select className={`${field} block mt-1`} value={area} onChange={e => setBillingScope('area', e.target.value)}><option value="">Tất cả khu được xem</option>{area && !areas.some(a => a.id === area) && <option value={area}>Khu đã chọn</option>}{areas.map(({ id, ten }) => <option key={id} value={id}>{ten}</option>)}</select></label><label className="text-xs">Kỳ hóa đơn<input className={`${field} block mt-1`} type="month" value={month} onChange={e => setBillingScope('period', e.target.value)} /></label>{month && <button type="button" className="bill-link self-end pb-2 text-sm" onClick={() => setBillingScope('period', '')}>Tất cả kỳ</button>}<label className="text-xs">Phòng<input className={`${field} block mt-1`} placeholder="Tìm số phòng" value={room} onChange={e => setRoom(e.target.value)} /></label><label className="text-xs">Trạng thái<select className={`${field} block mt-1`} value={filter} onChange={e => setFilter(e.target.value)}><option value="">Tất cả</option><option value="draft">Chờ kiểm tra chỉ số</option><option value="chua_thanh_toan">Chưa thanh toán</option><option value="cho_xac_nhan">Chờ đối soát</option><option value="thanh_toan_mot_phan">Thanh toán một phần</option><option value="da_thanh_toan">Đã thanh toán</option><option value="qua_han">Quá hạn</option></select></label></div>
       {error && <p role="alert" className="bill-error">{error} <button className="underline" onClick={() => setRevision(n => n + 1)}>Thử lại</button></p>}
       {loading ? <p role="status">Đang tải hóa đơn…</p> : <><div className="overflow-x-auto rounded-xl border border-gray-200 bg-white"><table className="w-full text-sm text-left"><thead className="bg-emerald-50"><tr>{['Phòng / Khu', 'Kỳ', 'Tổng tiền', 'Còn nợ', 'Trạng thái', ''].map((h, i) => <th key={i} className="px-4 py-3 font-medium whitespace-nowrap">{h}</th>)}</tr></thead><tbody>{filtered.slice(page * 20, page * 20 + 20).map(b => <tr key={b.id} className="border-t border-gray-100"><td className="p-4"><strong>{b.phong_tro?.so_phong}</strong><small className="block text-gray-500">{b.phong_tro?.khu_tro?.ten}</small></td><td className="p-4 whitespace-nowrap">{b.thang_nam}</td><td className="p-4 whitespace-nowrap">{money(Number(b.tong_tien))}</td><td className="p-4 whitespace-nowrap">{b.la_ban_nhap ? 'Tạm tính' : money(Math.max(0, Number(b.tong_tien) - paid(b)))}</td><td className="p-4">{status(b)}</td><td className="p-4"><button className="bill-link whitespace-nowrap" onClick={() => setSelected(b.id)}>Chi tiết</button></td></tr>)}</tbody></table>{!filtered.length && <p className="p-6 text-gray-500">Không có hóa đơn phù hợp.</p>}</div><div className="my-4 flex flex-wrap items-center justify-between gap-4 text-sm"><button className="bill-link" onClick={exportCsv} disabled={!filtered.length}>Xuất CSV theo bộ lọc</button><div className="flex gap-4"><button disabled={!page} onClick={() => setPage(n => n - 1)}>← Trước</button><span>{filtered.length} hóa đơn · Trang {page + 1}</span><button disabled={(page + 1) * 20 >= filtered.length} onClick={() => setPage(n => n + 1)}>Sau →</button></div></div>
       {selectedBill && <StaffBillDetail key={`${selected}-${revision}`} bill={selectedBill} onSaved={() => setRevision(n => n + 1)} onClose={() => setSelected('')} />}
