@@ -94,6 +94,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const updateProfileName = async (name: string) => {
+    if (user?.vaiTro !== 'chu_tro') throw new Error('Bạn không có quyền sửa hồ sơ này.')
+    const hoTen = name.trim()
+    if (!hoTen || hoTen.length > 100) throw new Error('Họ và tên phải có từ 1 đến 100 ký tự.')
+    const { data, error } = await supabase.from('nguoi_dung').update({ ho_ten: hoTen }).eq('id', user.id).select('ho_ten').single()
+    if (error) throw new Error('Không lưu được họ và tên. Vui lòng thử lại.')
+    setUser(current => current?.id === user.id ? { ...current, hoTen: data.ho_ten } : current)
+  }
+
   const updateProfilePhoto = async (path: string) => {
     if (!user) throw new Error('Vui lòng đăng nhập lại.')
     const { data, error } = await supabase.from('nguoi_dung').update({ anh_dai_dien: path }).eq('id', user.id).select('anh_dai_dien').single()
@@ -117,7 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, error, signIn, signOut, updateProfilePhoto }}>
+    <AuthContext.Provider value={{ user, loading, error, signIn, signOut, updateProfileName, updateProfilePhoto }}>
       {children}
     </AuthContext.Provider>
   )
