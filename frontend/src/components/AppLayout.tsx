@@ -2,7 +2,7 @@ import { ProfileSummary } from './ProfileSummary'
 import { supabase } from '../services/supabase'
 import { ContractExpiryNotice } from '../features/contracts/ContractExpiryNotice'
 
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../features/auth/useAuth'
 import { InstallPrompt } from './InstallPrompt'
@@ -66,8 +66,12 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   }, [menuOpen])
   const staff = user?.vaiTro !== 'nguoi_thue'
   const admin = user?.vaiTro === 'chu_tro' || user?.vaiTro === 'quan_tri'
-  const links = [['/', 'Tổng quan'], ...(staff ? [['/khu-phong', 'Khu & phòng']] : []), ['/hop-dong', 'Hợp đồng'], ['/billing', 'Hóa đơn & thanh toán'], ...(admin ? [['/nguoi-thue', 'Người thuê'], ['/nhan-su', 'Nhân sự'], ['/phan-cong', 'Phân công']] : []), [staff ? '/issue-management' : '/issues', 'Sự cố']]
-  const drawerLinkClass = (active: boolean) => `flex min-h-11 items-center rounded-lg px-4 py-3 text-base ${active ? 'bg-emerald-900 font-medium text-white' : 'text-gray-800 hover:bg-emerald-50'}`
+  const linkGroups = [
+    { id: 'operations', links: [['/', 'Tổng quan'], ...(staff ? [['/khu-phong', 'Khu & phòng']] : []), ['/hop-dong', 'Hợp đồng'], ['/billing', 'Hóa đơn & thanh toán'], ...(admin ? [['/nguoi-thue', 'Người thuê']] : []), [staff ? '/issue-management' : '/issues', 'Sự cố']] },
+    ...(admin ? [{ id: 'staff', links: [['/nhan-su', 'Nhân sự'], ['/phan-cong', 'Phân công']] }] : []),
+    { id: 'account', links: [['/thong_bao', 'Thông báo'], ['/tai-khoan', 'Tài khoản']] },
+  ]
+  const drawerLinkClass = (active: boolean) => `flex min-h-11 items-center rounded-lg px-4 py-2 text-base ${active ? 'bg-emerald-900 font-medium text-white' : 'text-gray-800 hover:bg-emerald-50'}`
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -126,18 +130,18 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
               </button>
             </div>
 
-            <nav aria-label="Điều hướng chính" className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
-              {links.map(([to, label]) => {
-                const active = to === '/' ? pathname === to : pathname.startsWith(to)
-                return <Link key={to} to={to} onClick={() => setMenuOpen(false)} aria-current={active ? 'page' : undefined} className={drawerLinkClass(active)}>{label}</Link>
-              })}
-              <div className="my-3 border-t" role="separator" />
-              <Link to="/thong_bao" onClick={() => setMenuOpen(false)} aria-current={pathname === '/thong_bao' ? 'page' : undefined} className={drawerLinkClass(pathname === '/thong_bao')}>Thông báo</Link>
-              <Link to="/tai-khoan" onClick={() => setMenuOpen(false)} aria-current={pathname === '/tai-khoan' ? 'page' : undefined} className={drawerLinkClass(pathname === '/tai-khoan')}>Tài khoản</Link>
+            <nav aria-label="Điều hướng chính" className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+              {linkGroups.map(({ id, links }, index) => <Fragment key={id}>
+                {index > 0 && <hr className="my-2 border-gray-200" />}
+                {links.map(([to, label]) => {
+                  const active = pathname === to || pathname.startsWith(`${to}/`)
+                  return <Link key={to} to={to} onClick={() => setMenuOpen(false)} aria-current={active ? 'page' : undefined} className={drawerLinkClass(active)}>{label}</Link>
+                })}
+              </Fragment>)}
+              <InstallPrompt className={`${drawerLinkClass(false)} w-full gap-2 text-left`} />
             </nav>
 
-            <div className="space-y-2 border-t px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              <InstallPrompt />
+            <div className="border-t border-gray-200 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => { setMenuOpen(false); setLogoutError(''); logoutDialog.current?.showModal() }}
