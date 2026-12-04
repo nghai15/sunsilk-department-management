@@ -8,6 +8,6 @@ export function RequireAuth({ roles }: { roles?: VaiTro[] }) {
 
   if (loading) return <div className="p-6 text-center">Đang tải...</div>
   if (!user) return <Navigate to="/dang-nhap" replace state={{ from: location }} />
-  if (roles && !roles.includes(user.vaiTro)) return <Navigate to="/khong-co-quyen" replace />
+  if (roles && !roles.includes(user.vaiTro)) return <Navigate to="/" replace />
   return <Outlet />
 }
