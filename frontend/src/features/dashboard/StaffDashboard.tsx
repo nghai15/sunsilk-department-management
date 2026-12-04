@@ -39,7 +39,6 @@ export default function StaffDashboard() {
       </div>
       <section className="dash-panel"><div className="dash-panel-heading"><div><h2>Cần theo dõi</h2><p>Các đầu việc để giữ hoạt động thông suốt</p></div><span className="dash-badge neutral">Ưu tiên</span></div>
         <Link className="dash-task" to={billingUrl}><span className="dash-task-icon amber" aria-hidden="true">₫</span><div><strong>Hóa đơn quá hạn</strong><p>Kiểm tra công nợ trong kỳ {data.thang_nam}</p></div><b className={data.so_hoa_don_qua_han ? 'dash-count red' : 'dash-count'}>{data.so_hoa_don_qua_han}</b><span aria-hidden="true">→</span></Link>
-        <Link className="dash-task" to={billingUrl}><span className="dash-task-icon" aria-hidden="true">✓</span><div><strong>Thanh toán chờ xác nhận</strong><p>Đối chiếu biên lai trước khi ghi nhận tiền thu</p></div><b className="dash-count">{data.so_hoa_don_cho_xac_nhan}</b><span aria-hidden="true">→</span></Link>
         <Link className="dash-task" to="/issue-management"><span className="dash-task-icon blue" aria-hidden="true">!</span><div><strong>Sự cố chưa hoàn tất</strong><p>{user?.vaiTro === 'quan_tri' ? 'Theo dõi tiến độ xử lý của quản lý' : 'Tiếp nhận và phản hồi yêu cầu của người thuê'}</p></div><b className="dash-count">{data.so_su_co_dang_mo}</b><span aria-hidden="true">→</span></Link>
       </section>
     </>}

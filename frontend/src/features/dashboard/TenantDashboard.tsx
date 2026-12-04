@@ -38,7 +38,7 @@ export default function TenantDashboard() {
   function refresh() { setLoading(true); setRevision(n => n + 1) }
   return <main className="dashboard" aria-busy={loading}>
     <div className="dash-heading"><div><p className="dash-eyebrow">SUNSILK / KHÔNG GIAN CỦA BẠN</p><h1>Xin chào, {user?.hoTen}</h1><p>Hóa đơn, yêu cầu hỗ trợ và thông tin thuê nhà của bạn.</p></div><button className="dash-button" disabled={loading} onClick={refresh}>↻ Làm mới</button></div>
-    <section className="dash-tenant-hero"><div><p className="dash-eyebrow">AN TÂM TRONG TỪNG NGÀY Ở</p><h2>Mọi tiện ích, ngay trong tầm tay.</h2><p>Gửi chỉ số điện nước, xem hóa đơn và theo dõi phản hồi từ quản lý.</p></div><Link className="dash-button" to="/billing/chi-so">Ghi chỉ số công tơ →</Link></section>
+    <section className="dash-tenant-hero"><div><p className="dash-eyebrow">AN TÂM TRONG TỪNG NGÀY Ở</p><h2>Mọi tiện ích, ngay trong tầm tay.</h2></div></section>
     {error && <div role="alert" className="dash-error">Không tải được dữ liệu. {error} <button onClick={refresh}>Thử lại</button></div>}
     {loading && <div role="status" className="dash-loading"><span />Đang tải thông tin của bạn…</div>}
     {!loading && !error && <div className="dash-two-columns">

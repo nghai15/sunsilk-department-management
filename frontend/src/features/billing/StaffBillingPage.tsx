@@ -81,8 +81,31 @@ export default function StaffBillingPage() {
     const url = URL.createObjectURL(new Blob(['\ufeff' + data.map(row => row.map(escape).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }))
     const link = document.createElement('a'); link.href = url; link.download = 'hoa-don.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
-  return <div className="tenant-billing"><Link className="bill-link" to="/">← Tổng quan</Link><div className="billing-title"><div><p className="eyebrow">QUẢN LÝ THU TIỀN</p><h1>Hóa đơn & thanh toán</h1><p>{user?.vaiTro === 'quan_ly' ? 'Theo dõi và kiểm tra trong khu được phân công.' : 'Theo dõi công nợ, kiểm tra chỉ số và đối soát thanh toán.'}</p></div></div>
-    <nav className="flex flex-wrap gap-2 mb-6" aria-label="Quản lý hóa đơn">{([['bills', 'Hóa đơn'], ['meterAccess', 'Mở nhập bổ sung'], ['review', `Chờ xác nhận (${rows.filter(waiting).length})`], ...(canPrice ? [['bank', 'Giao dịch ngân hàng'], ['prices', 'Đơn giá']] : [])] as [typeof tab, string][]).map(([value, label]) => <button key={value} className={tab === value ? button : `${field} text-gray-600`} onClick={() => { setTab(value); setSelected('') }} aria-pressed={tab === value}>{label}</button>)}</nav>
+  return <div className="tenant-billing"><Link className="bill-link" to="/">← Tổng quan</Link><div className="billing-title"><div><p className="eyebrow">QUẢN LÝ THU TIỀN</p><h1>Hóa đơn & thanh toán</h1><p>{user?.vaiTro === 'quan_ly' ? 'Theo dõi và kiểm tra trong khu được phân công.' : 'Theo dõi công nợ và thanh toán tự động qua SePay.'}</p></div></div>
+   <nav className="flex flex-wrap gap-2 mb-6" aria-label="Quản lý hóa đơn">
+  {([
+    ['bills', 'Hóa đơn'],
+    ['meterAccess', 'Mở nhập bổ sung'],
+    ...(canPrice
+      ? [
+          ['bank', 'Thanh toán tự động'],
+          ['prices', 'Đơn giá'],
+        ]
+      : []),
+  ] as [typeof tab, string][]).map(([value, label]) => (
+    <button
+      key={value}
+      className={tab === value ? button : `${field} text-gray-600`}
+      onClick={() => {
+        setTab(value)
+        setSelected('')
+      }}
+      aria-pressed={tab === value}
+    >
+      {label}
+    </button>
+  ))}
+</nav>
     {tab === 'meterAccess' ? <MeterEntryAccess /> : tab === 'bank' && canPrice ? <BankTransactions /> : tab === 'prices' && canPrice ? <BillingPrices /> : <>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">{[['Đã thu', money(issued.reduce((sum, b) => sum + paid(b), 0))], ['Còn phải thu', money(issued.reduce((sum, b) => sum + Math.max(0, Number(b.tong_tien) - paid(b)), 0))], ['Chờ kiểm tra chỉ số', String(filtered.filter(b => b.la_ban_nhap).length)]].map(([label, value]) => <div key={label} className="meter-card"><p className="text-xs text-gray-500">{label}</p><strong className="text-2xl">{value}</strong></div>)}</div>
       <div className="flex gap-3 flex-wrap mb-5"><label className="text-xs">Khu trọ<select className={`${field} block mt-1`} value={area} onChange={e => setBillingScope('area', e.target.value)}><option value="">Tất cả khu được xem</option>{area && !areas.some(a => a.id === area) && <option value={area}>Khu đã chọn</option>}{areas.map(({ id, ten }) => <option key={id} value={id}>{ten}</option>)}</select></label><label className="text-xs">Kỳ hóa đơn<input className={`${field} block mt-1`} type="month" value={month} onChange={e => setBillingScope('period', e.target.value)} /></label>{month && <button type="button" className="bill-link self-end pb-2 text-sm" onClick={() => setBillingScope('period', '')}>Tất cả kỳ</button>}<label className="text-xs">Phòng<input className={`${field} block mt-1`} placeholder="Tìm số phòng" value={room} onChange={e => setRoom(e.target.value)} /></label><label className="text-xs">Trạng thái<select className={`${field} block mt-1`} value={filter} onChange={e => setFilter(e.target.value)}><option value="">Tất cả</option><option value="draft">Chờ kiểm tra chỉ số</option><option value="chua_thanh_toan">Chưa thanh toán</option><option value="cho_xac_nhan">Chờ đối soát</option><option value="thanh_toan_mot_phan">Thanh toán một phần</option><option value="da_thanh_toan">Đã thanh toán</option><option value="qua_han">Quá hạn</option></select></label></div>
