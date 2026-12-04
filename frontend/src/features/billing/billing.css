@@ -6,3 +6,53 @@
 @media(prefers-reduced-motion:reduce){.tenant-billing *{scroll-behavior:auto!important;transition:none!important}}
 
 .bill-detail-dialog{margin:auto;width:min(920px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:16px;background:#fff;color:var(--ink);overflow:hidden;box-shadow:0 24px 80px #13282140}.bill-detail-dialog::backdrop{background:#13282199;backdrop-filter:blur(3px)}.bill-detail-dialog>.meter-card{border:0;border-radius:inherit;max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a5b3ad transparent}.bill-detail-dialog header{position:sticky;top:-23px;background:#fff;z-index:1;padding-block:12px}.bill-detail-dialog header button{flex-shrink:0}@media(max-width:600px){.bill-detail-dialog{width:calc(100% - 20px);max-height:calc(100dvh - 20px)}.bill-detail-dialog>.meter-card{padding:18px;max-height:calc(100dvh - 20px)}.bill-detail-dialog header{top:-18px}}
+
+.tenant-billing{max-width:980px;margin:0 auto;padding:4px 0 24px;background:transparent;border:0;border-radius:0;min-height:0}
+.tenant-billing>form,.tenant-billing>.entry-notice,.tenant-billing>.meter-card,.tenant-billing>.muted{max-width:720px}
+.billing-title{padding:8px 0 20px}
+.billing-title h1{font-size:clamp(22px,2.6vw,28px);letter-spacing:-.8px;margin:6px 0 8px}
+.billing-footer{display:none}
+.tenant-billing .muted{color:var(--muted);font-size:13px;margin-top:6px}
+.entry-tip{color:var(--muted);font-size:13px;margin:0 0 16px}
+
+.entry-notice{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:20px}
+.entry-notice.locked{border-color:#ecd9a8;background:#fffaf0}
+.entry-notice.open{border-color:#c9e3d3;background:#f2faf5}
+.entry-notice-head{display:flex;gap:14px;align-items:flex-start}
+.entry-notice-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;font-size:17px;background:#f6e7bd;color:#8a6b22}
+.entry-notice.open .entry-notice-icon{background:#d4ebdc;color:#1d5b45}
+.entry-notice h2{font-size:16px;font-weight:650}
+.entry-dates{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 0}
+.entry-dates>div{background:#ffffffb3;border:1px solid #0000000f;border-radius:10px;padding:10px 12px}
+.entry-dates dt{font-size:11px;color:var(--muted)}
+.entry-dates dd{margin:3px 0 0;font-size:14px;font-weight:650}
+
+.billing-steps{margin:0 0 20px;padding:0 0 16px;border-top:0;gap:28px}
+
+.locked-title{font-size:16px;font-weight:650}
+.last-readings{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.last-reading{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fbfcfa}
+.last-reading small{display:block;color:var(--muted);font-size:12px}
+.last-reading strong{display:block;font-size:20px;font-weight:650;margin:2px 0}
+.last-reading em{font-style:normal;font-size:11px;color:var(--muted)}
+
+.meter-stack{gap:16px}
+.meter-card{padding:20px}
+.meter-card header{margin-bottom:18px}
+.meter-inputs{grid-template-columns:1fr 1.4fr}
+.previous-reading{height:56px;font-size:20px;color:#52665e}
+.reading-field{height:56px;border:2px solid #9fb8ab;border-radius:10px}
+.reading-field:focus-within{border-color:var(--green)}
+.reading-field input{font-size:22px;font-weight:600}
+.meter-hint,.reading-error{margin:12px 0 16px!important}
+.meter-hint strong{color:var(--green)}
+
+.billing-submit{position:sticky;bottom:12px;z-index:5;margin:20px 0 0;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 -6px 20px #1a3a3012;gap:14px}
+.submit-checklist{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}
+.submit-checklist li{display:flex;gap:6px;align-items:center}
+.submit-checklist li.done{color:var(--green);font-weight:600}
+.bill-primary{padding:14px 22px;border-radius:10px;gap:12px}
+
+@media(min-width:1400px){.tenant-billing{margin:0 auto;border:0;border-radius:0;min-height:0}}
+@media(max-width:760px){.tenant-billing{padding:0 0 16px}.billing-submit{bottom:8px}}
+@media(max-width:520px){.entry-dates,.last-readings,.meter-inputs{grid-template-columns:1fr}}
