@@ -42,19 +42,38 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   }
   const location = useLocation()
   const { pathname } = location
-const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false)
-useEffect(() => {
-  if (!user?.id) return
-  let cancelled = false
-  const loadUnread = async () => {
-    const result = await supabase.from('thong_bao').select('id', { count: 'exact', head: true }).eq('nguoi_nhan_id', user.id).is('doc_luc', null)
-    if (!cancelled) setHasUnreadNotifications(!result.error && (result.count ?? 0) > 0)
-  }
-  void loadUnread()
-  const channel = supabase.channel(`app-notifications-${user.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'thong_bao', filter: `nguoi_nhan_id=eq.${user.id}` }, () => { void loadUnread() }).subscribe()
-  const timer = window.setInterval(() => { void loadUnread() }, 30000)
-  return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel) }
-}, [user?.id])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [noticePopup, setNoticePopup] = useState(0)
+  const hasUnreadNotifications = unreadCount > 0
+  useEffect(() => {
+    if (!user?.id) return
+    let cancelled = false
+    const loadUnread = async () => {
+      const result = await supabase.from('thong_bao').select('id', { count: 'exact', head: true }).eq('nguoi_nhan_id', user.id).is('doc_luc', null)
+      if (cancelled || result.error || result.count === null) return
+      const count = result.count
+      setUnreadCount(count)
+      const key = `sunsilk-bao-thong-bao:${user.id}`
+      let announced = 0
+      try { announced = Number(sessionStorage.getItem(key)) || 0 } catch { /* không dùng được bộ nhớ phiên */ }
+      if (count > announced) setNoticePopup(count)
+      else setNoticePopup(current => Math.min(current, count))
+      if (count !== announced) {
+        try { sessionStorage.setItem(key, String(count)) } catch { /* bỏ qua */ }
+      }
+    }
+    void loadUnread()
+    const channel = supabase.channel(`app-notifications-${user.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'thong_bao', filter: `nguoi_nhan_id=eq.${user.id}` }, () => { void loadUnread() }).subscribe()
+    const timer = window.setInterval(() => { void loadUnread() }, 30000)
+    const onFocus = () => { void loadUnread() }
+    window.addEventListener('focus', onFocus)
+    return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener('focus', onFocus); void supabase.removeChannel(channel) }
+  }, [user?.id])
+  useEffect(() => {
+    if (!noticePopup) return
+    const timer = window.setTimeout(() => setNoticePopup(0), 10000)
+    return () => window.clearTimeout(timer)
+  }, [noticePopup])
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuLocation, setMenuLocation] = useState(location)
   if (menuLocation !== location) {
@@ -111,6 +130,16 @@ useEffect(() => {
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
           {hasUnreadNotifications && <span aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
          </Link>
+            {noticePopup > 0 && pathname !== '/thong_bao' && (
+            <div role="status" className="fixed right-4 top-[88px] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-emerald-100 bg-white p-4 shadow-lg">
+              <p className="text-sm font-semibold text-emerald-950">Bạn có {noticePopup} thông báo mới</p>
+              <p className="mt-1 text-xs text-gray-600">Nhấn để xem nội dung chi tiết.</p>
+              <div className="mt-3 flex gap-2">
+                <Link to="/thong_bao" onClick={() => setNoticePopup(0)} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Xem ngay</Link>
+                <button type="button" onClick={() => setNoticePopup(0)} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">Để sau</button>
+              </div>
+            </div>
+          )}
           <div className="min-w-0"><ProfileSummary roleLabel={user ? NHAN_VAI_TRO[user.vaiTro] : ''} onLogout={() => { setLogoutError(''); logoutDialog.current?.showModal() }} /></div>
         </div>
       </header>
