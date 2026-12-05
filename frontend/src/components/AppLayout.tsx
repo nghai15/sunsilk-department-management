@@ -42,6 +42,19 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   }
   const location = useLocation()
   const { pathname } = location
+const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false)
+useEffect(() => {
+  if (!user?.id) return
+  let cancelled = false
+  const loadUnread = async () => {
+    const result = await supabase.from('thong_bao').select('id', { count: 'exact', head: true }).eq('nguoi_nhan_id', user.id).is('doc_luc', null)
+    if (!cancelled) setHasUnreadNotifications(!result.error && (result.count ?? 0) > 0)
+  }
+  void loadUnread()
+  const channel = supabase.channel(`app-notifications-${user.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'thong_bao', filter: `nguoi_nhan_id=eq.${user.id}` }, () => { void loadUnread() }).subscribe()
+  const timer = window.setInterval(() => { void loadUnread() }, 30000)
+  return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel) }
+}, [user?.id])
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuLocation, setMenuLocation] = useState(location)
   if (menuLocation !== location) {
@@ -94,12 +107,10 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
           <span className="sunsilk-brand-copy"><span className="sunsilk-brand-name">SUNSILK</span><span className="sunsilk-brand-description">QUẢN LÝ NHÀ TRỌ</span></span>
         </Link>
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
-          <Link to="/thong_bao" aria-label="Thông báo" aria-current={pathname === '/thong_bao' ? 'page' : undefined} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${pathname === '/thong_bao' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-emerald-900 hover:bg-emerald-50'}`}>
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-              <path d="M10 21h4" />
-            </svg>
-          </Link>
+         <Link to="/thong_bao" aria-label={hasUnreadNotifications ? 'Thông báo, có thông báo chưa đọc' : 'Thông báo'} aria-current={pathname === '/thong_bao' ? 'page' : undefined} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${pathname === '/thong_bao' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-emerald-900 hover:bg-emerald-50'}`}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+          {hasUnreadNotifications && <span aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+         </Link>
           <div className="min-w-0"><ProfileSummary roleLabel={user ? NHAN_VAI_TRO[user.vaiTro] : ''} onLogout={() => { setLogoutError(''); logoutDialog.current?.showModal() }} /></div>
         </div>
       </header>
