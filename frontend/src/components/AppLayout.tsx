@@ -48,6 +48,8 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   useEffect(() => {
     if (!user?.id) return
     let cancelled = false
+    let live = false
+    let tick = 0
     const loadUnread = async () => {
       const result = await supabase.from('thong_bao').select('id', { count: 'exact', head: true }).eq('nguoi_nhan_id', user.id).is('doc_luc', null)
       if (cancelled || result.error || result.count === null) return
@@ -63,11 +65,27 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
       }
     }
     void loadUnread()
-    const channel = supabase.channel(`app-notifications-${user.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'thong_bao', filter: `nguoi_nhan_id=eq.${user.id}` }, () => { void loadUnread() }).subscribe()
-    const timer = window.setInterval(() => { void loadUnread() }, 30000)
+    const channel = supabase.channel(`app-notifications-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'thong_bao', filter: `nguoi_nhan_id=eq.${user.id}` }, () => { void loadUnread() })
+      .subscribe(status => {
+        live = status === 'SUBSCRIBED'
+        if (live) void loadUnread()
+      })
+    // Realtime lỗi thì kiểm tra mỗi 5 giây; realtime ổn thì chỉ kiểm tra bù mỗi 30 giây
+    const timer = window.setInterval(() => {
+      tick += 1
+      if (!live || tick % 6 === 0) void loadUnread()
+    }, 5000)
     const onFocus = () => { void loadUnread() }
     window.addEventListener('focus', onFocus)
-    return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener('focus', onFocus); void supabase.removeChannel(channel) }
+    document.addEventListener('visibilitychange', onFocus)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onFocus)
+      void supabase.removeChannel(channel)
+    }
   }, [user?.id])
   useEffect(() => {
     if (!noticePopup) return
