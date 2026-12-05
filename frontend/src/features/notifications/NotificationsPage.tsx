@@ -108,7 +108,7 @@ export default function NotificationsPage() {
 
     {compose && <form onSubmit={send} className="mb-6 space-y-4 rounded-xl border bg-white p-5">
       <h2 className="font-semibold">Gửi cho người thuê đang có hợp đồng</h2>
-      <label className="block text-sm">Khu trọ<select required name="area" className={inputClass}><option value="">Chọn khu</option>{areas.map(area => <option key={area.id} value={area.id}>{area.ten}</option>)}</select></label>
+      <label className="block text-sm">Khu trọ<select required name="area" className={inputClass}><option value="" disabled>Chọn khu</option>{areas.map(area => <option key={area.id} value={area.id}>{area.ten}</option>)}</select></label>
       <label className="block text-sm">Tiêu đề<input required name="title" maxLength={200} className={inputClass} /></label>
       <label className="block text-sm">Nội dung<textarea required name="body" maxLength={5000} rows={4} className={inputClass} /></label>
       <button disabled={busy} className={primaryClass}>Gửi thông báo</button>

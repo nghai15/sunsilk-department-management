@@ -1321,6 +1321,6 @@ REVOKE ALL ON FUNCTION public.bao_sai_thu_tien_mat(uuid,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.huy_thu_tien_mat(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.thu_tien_mat(uuid,numeric,date,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.bao_sai_thu_tien_mat(uuid,text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.huy_thu_tien_mat(uuid,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.huy_thu_tien_mat(uuid,text) TO authenticated;  
 
 COMMIT;
