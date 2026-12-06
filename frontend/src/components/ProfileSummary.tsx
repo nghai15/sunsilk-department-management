@@ -16,7 +16,7 @@ function ProfilePhotoPreview({ src, name, onClose }: { src: string; name: string
   </dialog>
 }
 
-function ProfileImage({ src, name, large = false }: { src?: string; name: string; large?: boolean }) {
+  export function ProfileImage({ src, name, large = false }: { src?: string; name: string; large?: boolean }) {
   const [failed, setFailed] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [imageUrl, setImageUrl] = useState<string>()

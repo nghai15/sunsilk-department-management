@@ -870,7 +870,7 @@ END $$;
 REVOKE ALL ON FUNCTION public.duyet_yeu_cau_hop_dong(uuid,boolean,date,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.duyet_yeu_cau_hop_dong(uuid,boolean,date,text) TO authenticated;
 
-INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES('hop-dong-goc','hop-dong-goc',false,5242880,ARRAY['image/jpeg','image/png','image/webp']) ON CONFLICT(id) DO UPDATE SET public=false,file_size_limit=EXCLUDED.file_size_limit,allowed_mime_types=EXCLUDED.allowed_mime_types;
+INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES('hop-dong-goc','hop-dong-goc',false,5242880,ARRAY['image/jpeg','image/png','image/webp','application/pdf']) ON CONFLICT(id) DO UPDATE SET public=false,file_size_limit=EXCLUDED.file_size_limit,allowed_mime_types=EXCLUDED.allowed_mime_types;
 DROP POLICY IF EXISTS hop_dong_goc_xem ON storage.objects;
 CREATE POLICY hop_dong_goc_xem ON storage.objects FOR SELECT TO authenticated USING(bucket_id='hop-dong-goc' AND (la_nguoi_thue_hop_dong(uuid_an_toan((storage.foldername(name))[1])) OR la_nhan_su_hop_dong(uuid_an_toan((storage.foldername(name))[1]))));
 DROP POLICY IF EXISTS hop_dong_goc_them ON storage.objects;
@@ -883,7 +883,7 @@ BEGIN
  IF cardinality(NEW.anh_hop_dong)>10 THEN RAISE EXCEPTION 'Tối đa 10 ảnh hợp đồng'; END IF;
  IF TG_OP='INSERT' OR NEW.anh_hop_dong IS DISTINCT FROM OLD.anh_hop_dong THEN
   FOREACH p IN ARRAY NEW.anh_hop_dong LOOP
-   IF p IS NULL OR split_part(p,'/',1)<>NEW.id::text OR p !~* '\.(jpg|jpeg|png|webp)$' OR NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='hop-dong-goc' AND name=p) THEN RAISE EXCEPTION 'Ảnh hợp đồng không hợp lệ'; END IF;
+   IF p IS NULL OR split_part(p,'/',1)<>NEW.id::text OR p !~* '\.(jpg|jpeg|png|webp|pdf)$' OR NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='hop-dong-goc' AND name=p) THEN RAISE EXCEPTION 'Ảnh hợp đồng không hợp lệ'; END IF;
   END LOOP;
  END IF;
  RETURN NEW;
@@ -1321,6 +1321,6 @@ REVOKE ALL ON FUNCTION public.bao_sai_thu_tien_mat(uuid,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.huy_thu_tien_mat(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.thu_tien_mat(uuid,numeric,date,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.bao_sai_thu_tien_mat(uuid,text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.huy_thu_tien_mat(uuid,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.huy_thu_tien_mat(uuid,text) TO authenticated;  
 
 COMMIT;

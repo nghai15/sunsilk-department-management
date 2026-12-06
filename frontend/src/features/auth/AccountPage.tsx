@@ -1,5 +1,6 @@
 import PasswordInput from '../../components/PasswordInput'
 import { useState, type FormEvent } from 'react'
+import AccountAvatar from './AccountAvatar'
 import { supabase } from '../../services/supabase'
 import { useAuth } from './useAuth'
 import { normalizePhone } from '../../utils/phone'
@@ -53,8 +54,6 @@ export default function AccountPage() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Không đổi được mật khẩu.') } finally { setBusy(false) }
   }
 
-  const initials = user?.hoTen.trim().split(/\s+/).slice(-2).map(word => word[0]).join('').toUpperCase() || 'S'
-
   return <main className="dashboard">
     <div className="dash-heading">
       <div>
@@ -66,8 +65,8 @@ export default function AccountPage() {
 
     <div className="acc-grid">
       <aside className="dash-panel acc-profile" aria-label="Tóm tắt tài khoản">
-        <div className="acc-avatar" aria-hidden="true">{initials}</div>
-        <h2 className="acc-name">{user?.hoTen}</h2>
+      <AccountAvatar />        
+      <h2 className="acc-name">{user?.hoTen}</h2>
         <span className="dash-badge">{user ? NHAN_VAI_TRO[user.vaiTro] : ''}</span>
         <dl className="acc-meta">
           <div><dt>Đăng nhập bằng</dt><dd>{user?.soDienThoai}</dd></div>
