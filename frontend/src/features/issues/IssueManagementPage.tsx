@@ -1,9 +1,10 @@
+
 import { IssueEvidencePicker } from './IssueEvidencePicker'
 import { mediaExtensions } from './issueMediaValidation'
 import { IssueMedia } from './IssueMedia'
-import { Modal } from '../../components/Modal'
 
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../../services/supabase'
 import { useAuth } from '../auth/useAuth'
@@ -57,6 +58,11 @@ const CAC_TRANG_THAI: TrangThaiSuCo[] = [
   'da_huy',
 ]
 
+type ThongBao = {
+  loai: 'error' | 'success'
+  noiDung: string
+}
+
 export default function IssueManagementPage() {
   const { user } = useAuth()
   const { issueId } = useParams()
@@ -65,7 +71,6 @@ export default function IssueManagementPage() {
   const [danhSachPhong, setDanhSachPhong] = useState<PhongItem[]>([])
   const [dangTai, setDangTai] = useState(true)
   const [loi, setLoi] = useState('')
-  const [thongBao, setThongBao] = useState('')
   const [suCoChon, setSuCoChon] = useState<SuCoItem | null>(null)
 
   const [trangThaiMoi, setTrangThaiMoi] =
@@ -80,153 +85,256 @@ export default function IssueManagementPage() {
   const [checkingProof, setCheckingProof] = useState(false)
   const [anhDaKy, setAnhDaKy] = useState<string[]>([])
 
+  const [thongBao, setThongBao] = useState<ThongBao | null>(null)
+
+  // HIỂN THỊ POPUP LỖI
+  function hienThiLoi(message: string) {
+    setLoi(message)
+    setThongBao({
+      loai: 'error',
+      noiDung: message,
+    })
+  }
+
+  // HIỂN THỊ POPUP THÀNH CÔNG
+  function hienThiThanhCong(message: string) {
+    setLoi('')
+    setThongBao({
+      loai: 'success',
+      noiDung: message,
+    })
+  }
+
+  // LẤY NỘI DUNG LỖI
+  function layThongBaoLoi(error: unknown): string {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'message' in error
+    ) {
+      return String(error.message)
+    }
+
+    return 'Đã xảy ra lỗi. Vui lòng thử lại.'
+  }
+
+  // TẢI DANH SÁCH SỰ CỐ
   async function taiDanhSach() {
     setDangTai(true)
     setLoi('')
 
-    const { data, error } = await supabase
-      .from('su_co')
-      .select('*')
-      .order('tao_luc', { ascending: false })
+    try {
+      const { data, error } = await supabase
+        .from('su_co')
+        .select('*')
+        .order('tao_luc', { ascending: false })
 
-    if (error) {
-      setLoi(error.message)
-      setDangTai(false)
-      return
-    }
+      if (error) throw error
 
-    const suCoList = (data ?? []) as SuCoItem[]
-    setDanhSach(suCoList)
-    const linked = issueId ? suCoList.find(item => item.id === issueId) : undefined
-    if (linked) void moChiTiet(linked)
+      const suCoList = (data ?? []) as SuCoItem[]
+      setDanhSach(suCoList)
 
-    const phongIds = [...new Set(suCoList.map(item => item.phong_id))]
+      const linked = issueId
+        ? suCoList.find(item => item.id === issueId)
+        : undefined
 
-    if (phongIds.length > 0) {
-      const { data: phongData, error: phongError } = await supabase
-        .from('phong_tro')
-        .select('id, so_phong, tang')
-        .in('id', phongIds)
-
-      if (phongError) {
-        setLoi(phongError.message)
-      } else {
-        setDanhSachPhong((phongData ?? []) as PhongItem[])
+      if (linked) {
+        void moChiTiet(linked)
       }
-    } else {
-      setDanhSachPhong([])
-    }
 
-    setDangTai(false)
+      const phongIds = [...new Set(suCoList.map(item => item.phong_id))]
+
+      if (phongIds.length > 0) {
+        const { data: phongData, error: phongError } = await supabase
+          .from('phong_tro')
+          .select('id, so_phong, tang')
+          .in('id', phongIds)
+
+        if (phongError) throw phongError
+
+        setDanhSachPhong((phongData ?? []) as PhongItem[])
+      } else {
+        setDanhSachPhong([])
+      }
+    } catch (error) {
+      hienThiLoi(layThongBaoLoi(error))
+    } finally {
+      setDangTai(false)
+    }
   }
 
   useEffect(() => {
     void taiDanhSach()
   }, [])
 
+  // MỞ POPUP CHI TIẾT SỰ CỐ
   async function moChiTiet(item: SuCoItem) {
     setSuCoChon(item)
+
     setTrangThaiMoi(
       item.trang_thai === 'cho_tiep_nhan'
         ? 'dang_xu_ly'
         : item.trang_thai
     )
+
     setGhiChu(item.ghi_chu_xu_ly ?? '')
     setChiPhi(String(item.chi_phi_sua_chua ?? 0))
     setLichSu([])
     setAnhDaKy([])
-    setProofFiles([]); setProofUrls([])
-    if (item.minh_chung_xu_ly?.length) {
-      const result = await supabase.storage.from('anh-su-co').createSignedUrls(item.minh_chung_xu_ly, 3600)
-      setProofUrls(result.data?.map(file => file.signedUrl).filter((url): url is string => Boolean(url)) ?? [])
-    }
+    setProofFiles([])
+    setProofUrls([])
     setLoi('')
 
-    const { data: historyData, error: historyError } = await supabase
-      .from('lich_su_su_co')
-      .select('*')
-      .eq('su_co_id', item.id)
-      .order('tao_luc', { ascending: false })
+    try {
+      // TẢI MINH CHỨNG ĐÃ XỬ LÝ
+      if (item.minh_chung_xu_ly?.length) {
+        const result = await supabase.storage
+          .from('anh-su-co')
+          .createSignedUrls(item.minh_chung_xu_ly, 3600)
 
-    if (historyError) {
-      setLoi(historyError.message)
-    } else {
-      setLichSu((historyData ?? []) as LichSuItem[])
-    }
+        if (result.error) throw result.error
 
-    if (item.anh_urls?.length) {
-      const ketQuaAnh = await Promise.all(
-        item.anh_urls.map(path =>
-          supabase.storage
-            .from('anh-su-co')
-            .createSignedUrl(path, 3600)
+        setProofUrls(
+          result.data
+            ?.map(file => file.signedUrl)
+            .filter((url): url is string => Boolean(url)) ?? []
         )
-      )
+      }
 
-      setAnhDaKy(
-        ketQuaAnh
-          .map(result => result.data?.signedUrl)
-          .filter((url): url is string => Boolean(url))
-      )
+      // TẢI LỊCH SỬ XỬ LÝ
+      const { data: historyData, error: historyError } = await supabase
+        .from('lich_su_su_co')
+        .select('*')
+        .eq('su_co_id', item.id)
+        .order('tao_luc', { ascending: false })
+
+      if (historyError) throw historyError
+
+      setLichSu((historyData ?? []) as LichSuItem[])
+
+      // TẢI ẢNH SỰ CỐ
+      if (item.anh_urls?.length) {
+        const ketQuaAnh = await Promise.all(
+          item.anh_urls.map(path =>
+            supabase.storage
+              .from('anh-su-co')
+              .createSignedUrl(path, 3600)
+          )
+        )
+
+        const anhLoi = ketQuaAnh.find(result => result.error)
+
+        if (anhLoi?.error) throw anhLoi.error
+
+        setAnhDaKy(
+          ketQuaAnh
+            .map(result => result.data?.signedUrl)
+            .filter((url): url is string => Boolean(url))
+        )
+      }
+    } catch (error) {
+      hienThiLoi(layThongBaoLoi(error))
     }
   }
 
+  // CẬP NHẬT XỬ LÝ SỰ CỐ
   async function capNhatSuCo() {
     if (!suCoChon || !user || dangCapNhat || checkingProof) return
 
     const chiPhiSo = Number(chiPhi)
 
     if (!Number.isFinite(chiPhiSo) || chiPhiSo < 0) {
-      setLoi('Chi phí sửa chữa phải là số không âm.')
+      hienThiLoi('Chi phí sửa chữa phải là số không âm.')
       return
     }
 
     if (trangThaiMoi === 'chua_the_xu_ly' && !ghiChu.trim()) {
-      setLoi('Vui lòng nhập lý do chưa thể xử lý.')
+      hienThiLoi('Vui lòng nhập lý do chưa thể xử lý.')
       return
     }
 
-    if (trangThaiMoi === 'hoan_tat' && !proofFiles.length && !suCoChon.minh_chung_xu_ly?.length) { setLoi('Cần ảnh hoặc video chứng minh đã xử lý.'); return }
+    if (
+      trangThaiMoi === 'hoan_tat' &&
+      !proofFiles.length &&
+      !suCoChon.minh_chung_xu_ly?.length
+    ) {
+      hienThiLoi('Cần ảnh hoặc video chứng minh đã xử lý.')
+      return
+    }
+
     setDangCapNhat(true)
     setLoi('')
 
     const uploaded: string[] = []
+
     try {
+      // TẢI ẢNH/VIDEO MINH CHỨNG LÊN STORAGE
       for (const file of proofFiles) {
-        const path = `${suCoChon.phong_id}/xu-ly/${suCoChon.id}/${crypto.randomUUID()}.${mediaExtensions[file.type]}`
-        const result = await supabase.storage.from('anh-su-co').upload(path, file, { contentType: file.type, upsert: false })
+        const extension = mediaExtensions[file.type]
+
+        if (!extension) {
+          throw new Error('Định dạng tệp minh chứng không hợp lệ.')
+        }
+
+        const path = `${suCoChon.phong_id}/xu-ly/${suCoChon.id}/${crypto.randomUUID()}.${extension}`
+
+        const result = await supabase.storage
+          .from('anh-su-co')
+          .upload(path, file, {
+            contentType: file.type,
+            upsert: false,
+          })
+
         if (result.error) throw result.error
+
         uploaded.push(path)
       }
+
+      // GỌI RPC CẬP NHẬT
       const { error } = await supabase.rpc('cap_nhat_xu_ly_su_co', {
-        p_su_co_id: suCoChon.id, p_trang_thai: trangThaiMoi,
-        p_ghi_chu_xu_ly: ghiChu.trim() || null, p_chi_phi_sua_chua: chiPhiSo,
+        p_su_co_id: suCoChon.id,
+        p_trang_thai: trangThaiMoi,
+        p_ghi_chu_xu_ly: ghiChu.trim() || null,
+        p_chi_phi_sua_chua: chiPhiSo,
         p_minh_chung: uploaded.length ? uploaded : null,
       })
+
       if (error) throw error
+
+      const idSuCo = suCoChon.id
+
+      setProofFiles([])
+
+      // TẢI LẠI DANH SÁCH
+      await taiDanhSach()
+
+      // TẢI LẠI CHI TIẾT
+      const { data, error: detailError } = await supabase
+        .from('su_co')
+        .select('*')
+        .eq('id', idSuCo)
+        .single()
+
+      if (detailError) {
+        hienThiThanhCong(
+          'Cập nhật thành công! Không thể tải lại chi tiết sự cố.'
+        )
+        return
+      }
+
+      if (data) {
+        await moChiTiet(data as SuCoItem)
+      }
+
+      hienThiThanhCong('Cập nhật xử lý sự cố thành công!')
     } catch (error) {
-      // Không xóa tệp khi chưa rõ yêu cầu lưu đã thành công hay chưa.
-      setLoi(error && typeof error === 'object' && 'message' in error ? String(error.message) : 'Không lưu được minh chứng và chi phí.')
-      setDangCapNhat(false); return
-    }
-    setDangCapNhat(false)
-
-    setThongBao('Cập nhật xử lý sự cố thành công!')
-
-    const idSuCo = suCoChon.id
-    await taiDanhSach()
-
-    const { data } = await supabase
-      .from('su_co')
-      .select('*')
-      .eq('id', idSuCo)
-      .single()
-
-    if (data) {
-      await moChiTiet(data as SuCoItem)
+      hienThiLoi(layThongBaoLoi(error))
+    } finally {
+      setDangCapNhat(false)
     }
   }
 
+  // LẤY TÊN PHÒNG
   function tenPhong(phongId: string) {
     const phong = danhSachPhong.find(item => item.id === phongId)
 
@@ -235,10 +343,12 @@ export default function IssueManagementPage() {
       : 'Không xác định'
   }
 
+  // ĐỊNH DẠNG NGÀY
   function dinhDangNgay(value: string) {
     return new Date(value).toLocaleString('vi-VN')
   }
 
+  // KIỂM TRA QUYỀN
   if (
     user &&
     user.vaiTro !== 'chu_tro' &&
@@ -250,7 +360,100 @@ export default function IssueManagementPage() {
 
   return (
     <div className="w-full max-w-4xl p-6 mx-auto space-y-4">
-      {/* Tiêu đề */}
+
+      {/* POPUP THÔNG BÁO LỖI / THÀNH CÔNG */}
+      {thongBao &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/50 p-4"
+            onClick={() => setThongBao(null)}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="thong-bao-title"
+              onClick={e => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+            >
+              <div className="flex flex-col items-center text-center">
+
+                <div
+                  className={`mb-4 flex h-16 w-16 items-center justify-center rounded-full ${
+                    thongBao.loai === 'error'
+                      ? 'bg-red-100 text-red-600'
+                      : 'bg-green-100 text-green-600'
+                  }`}
+                >
+                  {thongBao.loai === 'error' ? (
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="34"
+                      height="34"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <path d="m15 9-6 6" />
+                      <path d="m9 9 6 6" />
+                    </svg>
+                  ) : (
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="34"
+                      height="34"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                      <path d="m9 11 3 3L22 4" />
+                    </svg>
+                  )}
+                </div>
+
+                <h2
+                  id="thong-bao-title"
+                  className={`text-xl font-bold ${
+                    thongBao.loai === 'error'
+                      ? 'text-red-600'
+                      : 'text-green-600'
+                  }`}
+                >
+                  {thongBao.loai === 'error'
+                    ? 'Có lỗi xảy ra!'
+                    : 'Thành công!'}
+                </h2>
+
+                <p className="mt-3 text-sm leading-relaxed text-gray-600 whitespace-pre-wrap">
+                  {thongBao.noiDung}
+                </p>
+
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setThongBao(null)}
+                  className={`mt-6 w-full rounded-lg py-3 font-semibold text-white transition ${
+                    thongBao.loai === 'error'
+                      ? 'bg-red-600 hover:bg-red-700'
+                      : 'bg-green-600 hover:bg-green-700'
+                  }`}
+                >
+                  OK
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* TIÊU ĐỀ TRANG */}
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Quản lý sự cố</h1>
@@ -260,6 +463,7 @@ export default function IssueManagementPage() {
         </div>
 
         <button
+          type="button"
           onClick={() => void taiDanhSach()}
           className="border rounded-lg px-3 py-2 text-sm hover:bg-gray-100"
         >
@@ -267,14 +471,14 @@ export default function IssueManagementPage() {
         </button>
       </div>
 
-      {/* Thông báo lỗi */}
-        {loi && !suCoChon && (
+      {/* THÔNG BÁO LỖI TRÊN TRANG */}
+      {loi && (
         <div className="rounded-lg bg-red-50 text-red-700 p-3 text-sm">
           {loi}
         </div>
       )}
 
-      {/* Danh sách sự cố */}
+      {/* DANH SÁCH SỰ CỐ */}
       {dangTai ? (
         <p className="text-gray-500">Đang tải danh sách sự cố...</p>
       ) : danhSach.length === 0 ? (
@@ -285,6 +489,7 @@ export default function IssueManagementPage() {
         <div className="space-y-2">
           {danhSach.map(item => (
             <button
+              type="button"
               key={item.id}
               onClick={() => void moChiTiet(item)}
               className={`w-full text-left border rounded-lg px-3 py-2 transition ${
@@ -318,153 +523,238 @@ export default function IssueManagementPage() {
         </div>
       )}
 
-      {/* Chi tiết sự cố */}
-      {suCoChon && (
-        <Modal title="Chi tiết sự cố" busy={dangCapNhat} onClose={() => { setSuCoChon(null); setLoi('') }}>
-          <div className="space-y-4">
-          {loi && <div className="rounded-lg bg-red-50 text-red-700 p-3 text-sm">{loi}</div>}
-
-          {/* Lý do báo cáo */}
-          <div>
-            <p className="font-semibold">{suCoChon.tieu_de}</p>
-            <p className="text-sm text-gray-500">
-              {tenPhong(suCoChon.phong_id)}
-            </p>
-
-            <div className="mt-3 rounded-lg bg-gray-50 p-3">
-              <p className="text-sm font-medium mb-1">Lý do báo cáo</p>
-              <p className="text-sm whitespace-pre-wrap">
-                {suCoChon.mo_ta}
-              </p>
-            </div>
-          </div>
-
-          {/* Ảnh sự cố */}
-          {anhDaKy.length > 0 && (
-            <div>
-              <p className="font-medium mb-2">Ảnh và video sự cố</p>
-
-              <div className="grid grid-cols-2 gap-2">
-                {anhDaKy.map((url, index) => (
-                  <IssueMedia key={index} url={url} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {proofUrls.length > 0 && <section><h3 className="mb-2 font-medium">Minh chứng đã xử lý</h3><div className="grid grid-cols-2 gap-3">{proofUrls.map(url => <IssueMedia key={url} url={url} />)}</div></section>}
-          {/* Cập nhật xử lý */}
-          <fieldset disabled={user?.vaiTro === 'quan_tri'} className="border-t pt-4 space-y-3 disabled:opacity-60">{user?.vaiTro === 'quan_tri' && <p className="text-sm">Quản trị viên chỉ xem. Quản lý khu trọ phụ trách xử lý sự cố.</p>}
-            <h3 className="font-semibold">Cập nhật xử lý</h3>
-
-            <div>
-              <label className="block text-sm font-medium mb-1">
-                Trạng thái
-              </label>
-
-              <select
-                value={trangThaiMoi}
-                onChange={e =>
-                  setTrangThaiMoi(e.target.value as TrangThaiSuCo)
-                }
-                className="w-full border rounded-lg p-2"
-              >
-                {CAC_TRANG_THAI.map(status => (
-                  <option key={status} value={status}>
-                    {NHAN_TRANG_THAI_SU_CO[status]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-1">
-                Ghi chú xử lý / Lý do
-              </label>
-
-              <textarea
-                value={ghiChu}
-                onChange={e => setGhiChu(e.target.value)}
-                rows={3}
-                className="w-full border rounded-lg p-2"
-                placeholder="Nhập ghi chú xử lý..."
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-1">
-                Phí sửa chữa thu cùng tiền phòng (VNĐ)
-              </label>
-
-              <input
-                type="number"
-                min="0"
-                value={chiPhi}
-                onChange={e => setChiPhi(e.target.value)}
-                className="w-full border rounded-lg p-2"
-              />
-            </div>
-
-            <p className="text-xs text-gray-500">Để 0 nếu không thu người thuê. Khi hoàn tất, phí được cộng một lần vào hóa đơn nháp từ kỳ hiện tại; nếu đã phát hành sẽ thu ở kỳ sau.</p>
-            <IssueEvidencePicker files={proofFiles} disabled={dangCapNhat} onChange={setProofFiles} onChecking={setCheckingProof} onError={setLoi} />
-            <button
-              onClick={() => void capNhatSuCo()}
-              disabled={dangCapNhat || checkingProof}
-              className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg py-3 font-medium"
+      {/* POPUP CHI TIẾT SỰ CỐ */}
+      {suCoChon &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/50 p-3 sm:p-5"
+            onClick={() => {
+              if (!dangCapNhat) setSuCoChon(null)
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="chi-tiet-su-co-title"
+              onClick={e => e.stopPropagation()}
+              className="relative w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6"
             >
-              {dangCapNhat ? 'Đang cập nhật...' : 'Lưu cập nhật'}
-            </button>
-          </fieldset>
+              {/* TIÊU ĐỀ POPUP */}
+              <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-4 flex items-center justify-between gap-3 border-b bg-white px-4 py-3 sm:-mx-6 sm:-mt-6 sm:px-6">
+                <h2
+                  id="chi-tiet-su-co-title"
+                  className="text-lg font-bold"
+                >
+                  Chi tiết sự cố
+                </h2>
 
-          {/* Lịch sử xử lý */}
-          <div className="border-t pt-4">
-            <h3 className="font-semibold mb-3">Lịch sử xử lý</h3>
+                <button
+                  type="button"
+                  disabled={dangCapNhat}
+                  onClick={() => {
+                    setSuCoChon(null)
+                    setLoi('')
+                  }}
+                  className="shrink-0 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-gray-100 disabled:opacity-50"
+                >
+                  Đóng
+                </button>
+              </div>
 
-            {lichSu.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                Chưa có lịch sử xử lý.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {lichSu.map(item => (
-                  <div
-                    key={item.id}
-                    className="border-l-2 border-blue-300 pl-3"
-                  >
-                    <p className="font-medium text-sm">
-                      {item.tu_trang_thai
-                        ? NHAN_TRANG_THAI_SU_CO[item.tu_trang_thai]
-                        : 'Tạo mới'}
-                      {' → '}
-                      {NHAN_TRANG_THAI_SU_CO[item.den_trang_thai]}
+              <div className="space-y-4">
+
+                {/* LÝ DO BÁO CÁO */}
+                <div>
+                  <p className="font-semibold">
+                    {suCoChon.tieu_de}
+                  </p>
+
+                  <p className="text-sm text-gray-500">
+                    {tenPhong(suCoChon.phong_id)}
+                  </p>
+
+                  <div className="mt-3 rounded-lg bg-gray-50 p-3">
+                    <p className="mb-1 text-sm font-medium">
+                      Lý do báo cáo
                     </p>
 
-                    {item.ghi_chu && (
-                      <p className="text-sm text-gray-600">
-                        {item.ghi_chu}
-                      </p>
-                    )}
-
-                    {item.chi_phi_sua_chua !== null && (
-                      <p className="text-sm text-gray-600">
-                        Chi phí:{' '}
-                        {Number(item.chi_phi_sua_chua).toLocaleString('vi-VN')} VNĐ
-                      </p>
-                    )}
-
-                    <p className="text-xs text-gray-400 mt-1">
-                      {dinhDangNgay(item.tao_luc)}
+                    <p className="whitespace-pre-wrap text-sm">
+                      {suCoChon.mo_ta}
                     </p>
                   </div>
-                ))}
+                </div>
+
+                {/* ẢNH SỰ CỐ */}
+                {anhDaKy.length > 0 && (
+                  <div>
+                    <p className="mb-2 font-medium">
+                      Ảnh và video sự cố
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {anhDaKy.map((url, index) => (
+                        <IssueMedia key={index} url={url} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* MINH CHỨNG ĐÃ XỬ LÝ */}
+                {proofUrls.length > 0 && (
+                  <section>
+                    <h3 className="mb-2 font-medium">
+                      Minh chứng đã xử lý
+                    </h3>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      {proofUrls.map(url => (
+                        <IssueMedia key={url} url={url} />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* CẬP NHẬT XỬ LÝ */}
+                <fieldset
+                  disabled={user?.vaiTro === 'quan_tri'}
+                  className="space-y-3 border-t pt-4 disabled:opacity-60"
+                >
+                  {user?.vaiTro === 'quan_tri' && (
+                    <p className="text-sm">
+                      Quản trị viên chỉ xem. Quản lý khu trọ phụ trách xử lý sự cố.
+                    </p>
+                  )}
+
+                  <h3 className="font-semibold">
+                    Cập nhật xử lý
+                  </h3>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-medium">
+                      Trạng thái
+                    </label>
+
+                    <select
+                      value={trangThaiMoi}
+                      onChange={e =>
+                        setTrangThaiMoi(e.target.value as TrangThaiSuCo)
+                      }
+                      className="w-full rounded-lg border p-2"
+                    >
+                      {CAC_TRANG_THAI.map(status => (
+                        <option key={status} value={status}>
+                          {NHAN_TRANG_THAI_SU_CO[status]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-medium">
+                      Ghi chú xử lý / Lý do
+                    </label>
+
+                    <textarea
+                      value={ghiChu}
+                      onChange={e => setGhiChu(e.target.value)}
+                      rows={3}
+                      className="w-full rounded-lg border p-2"
+                      placeholder="Nhập ghi chú xử lý..."
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-medium">
+                      Phí sửa chữa thu cùng tiền phòng (VNĐ)
+                    </label>
+
+                    <input
+                      type="number"
+                      min="0"
+                      value={chiPhi}
+                      onChange={e => setChiPhi(e.target.value)}
+                      className="w-full rounded-lg border p-2"
+                    />
+                  </div>
+
+                  <p className="text-xs text-gray-500">
+                    Để 0 nếu không thu người thuê. Khi hoàn tất, phí được cộng một
+                    lần vào hóa đơn nháp từ kỳ hiện tại; nếu đã phát hành sẽ thu ở kỳ sau.
+                  </p>
+
+                  {/* CHỌN ẢNH/VIDEO MINH CHỨNG */}
+                  <IssueEvidencePicker
+                    files={proofFiles}
+                    disabled={dangCapNhat}
+                    onChange={setProofFiles}
+                    onChecking={setCheckingProof}
+                    onError={message => hienThiLoi(message)}
+                  />
+
+                  {/* NÚT LƯU */}
+                  <button
+                    type="button"
+                    onClick={() => void capNhatSuCo()}
+                    disabled={dangCapNhat || checkingProof}
+                    className="w-full rounded-lg bg-blue-600 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {dangCapNhat
+                      ? 'Đang cập nhật...'
+                      : 'Lưu cập nhật'}
+                  </button>
+                </fieldset>
+
+                {/* LỊCH SỬ XỬ LÝ */}
+                <div className="border-t pt-4">
+                  <h3 className="mb-3 font-semibold">
+                    Lịch sử xử lý
+                  </h3>
+
+                  {lichSu.length === 0 ? (
+                    <p className="text-sm text-gray-500">
+                      Chưa có lịch sử xử lý.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {lichSu.map(item => (
+                        <div
+                          key={item.id}
+                          className="border-l-2 border-blue-300 pl-3"
+                        >
+                          <p className="text-sm font-medium">
+                            {item.tu_trang_thai
+                              ? NHAN_TRANG_THAI_SU_CO[item.tu_trang_thai]
+                              : 'Tạo mới'}
+                            {' → '}
+                            {NHAN_TRANG_THAI_SU_CO[item.den_trang_thai]}
+                          </p>
+
+                          {item.ghi_chu && (
+                            <p className="text-sm text-gray-600">
+                              {item.ghi_chu}
+                            </p>
+                          )}
+
+                          {item.chi_phi_sua_chua !== null && (
+                            <p className="text-sm text-gray-600">
+                              Chi phí:{' '}
+                              {Number(item.chi_phi_sua_chua).toLocaleString('vi-VN')} VNĐ
+                            </p>
+                          )}
+
+                          <p className="mt-1 text-xs text-gray-400">
+                            {dinhDangNgay(item.tao_luc)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
-           </div>
-          
-        </Modal>
-      )}
-    {thongBao && <Modal title="Thành công" onClose={() => setThongBao('')}><p className="text-sm text-gray-700">{thongBao}</p><div className="mt-5 flex justify-end"><button type="button" className="rounded-lg bg-emerald-900 px-4 py-2 text-sm font-medium text-white" onClick={() => setThongBao('')}>OK</button></div></Modal>}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }
