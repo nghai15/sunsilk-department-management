@@ -49,7 +49,7 @@ export default function TenantDashboard() {
         <Link to="/billing/chi-so"><span className="dash-shortcut-top">01 <span>↗</span></span><strong>Ghi chỉ số</strong><span>Chụp công tơ điện & nước</span></Link>
         <Link to="/hop-dong"><span className="dash-shortcut-top">02 <span>↗</span></span><strong>Hợp đồng thuê</strong><span>Tra cứu thông tin hợp đồng</span></Link>
         <Link to="/issues/new"><span className="dash-shortcut-top">03 <span>↗</span></span><strong>Báo cáo sự cố</strong><span>Gửi yêu cầu đến quản lý</span></Link>
-        <Link to="/thong_bao"><span className="dash-shortcut-top">04 <span>↗</span></span><strong>Thông báo</strong><span>Cập nhật từ khu trọ</span></Link>
+        <Link to="/tin-nhan"><span className="dash-shortcut-top">04 <span>↗</span></span><strong>Tin nhắn</strong><span>Trao đổi với chủ trọ</span></Link>
       </div><Link className="dash-task" to="/issues" style={{ marginTop: 20 }}><span className="dash-task-icon blue" aria-hidden="true">!</span><div><strong>Yêu cầu đang mở</strong><p>Theo dõi tiến độ và phản hồi của quản lý</p></div><b className="dash-count">{issues}</b><span aria-hidden="true">→</span></Link></section>
     </div>}
   </main>

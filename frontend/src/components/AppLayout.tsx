@@ -7,6 +7,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../features/auth/useAuth'
 import { InstallPrompt } from './InstallPrompt'
 import { MeterReviewNotice } from '../features/billing/MeterReviewNotice'
+import { messagesReadEvent } from '../features/messages/messageRead'
 
 const NHAN_VAI_TRO = {
   quan_tri: 'Quản trị hệ thống',
@@ -42,20 +43,27 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   }
   const location = useLocation()
   const { pathname } = location
-  const [unreadCount, setUnreadCount] = useState(0)
+  const [unread, setUnread] = useState<{ userId: string; count: number } | null>(null)
   const [noticePopup, setNoticePopup] = useState(0)
-  const hasUnreadNotifications = unreadCount > 0
+  const hasUnreadNotifications = unread?.userId === user?.id && (unread?.count ?? 0) > 0
   useEffect(() => {
     if (!user?.id) return
     let cancelled = false
     let live = false
     let tick = 0
+    let request = 0
     const loadUnread = async () => {
-      const result = await supabase.from('thong_bao').select('id', { count: 'exact', head: true }).eq('nguoi_nhan_id', user.id).is('doc_luc', null)
-      if (cancelled || result.error || result.count === null) return
-      const count = result.count
-      setUnreadCount(count)
-      const key = `sunsilk-bao-thong-bao:${user.id}`
+      const currentRequest = ++request
+      const { data, error } = await supabase.rpc('so_tin_nhan_chua_doc')
+      if (cancelled || currentRequest !== request) return
+      if (error || data === null) {
+        setUnread(null)
+        setNoticePopup(0)
+        return
+      }
+      const count = Number(data)
+      setUnread({ userId: user.id, count })
+      const key = `sunsilk-bao-tin-nhan:${user.id}`
       let announced = 0
       try { announced = Number(sessionStorage.getItem(key)) || 0 } catch { /* không dùng được bộ nhớ phiên */ }
       if (count > announced) setNoticePopup(count)
@@ -78,11 +86,13 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
     }, 5000)
     const onFocus = () => { void loadUnread() }
     window.addEventListener('focus', onFocus)
+    window.addEventListener(messagesReadEvent, onFocus)
     document.addEventListener('visibilitychange', onFocus)
     return () => {
       cancelled = true
       window.clearInterval(timer)
       window.removeEventListener('focus', onFocus)
+      window.removeEventListener(messagesReadEvent, onFocus)
       document.removeEventListener('visibilitychange', onFocus)
       void supabase.removeChannel(channel)
     }
@@ -119,7 +129,7 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   const linkGroups = [
     { id: 'operations', links: [['/', 'Tổng quan'], ...(staff ? [['/khu-phong', 'Khu & phòng']] : []), ['/hop-dong', 'Hợp đồng'], ['/billing', 'Hóa đơn & thanh toán'], ...(admin ? [['/nguoi-thue', 'Người thuê']] : []), [staff ? '/issue-management' : '/issues', 'Sự cố']] },
     ...(admin ? [{ id: 'staff', links: [['/nhan-su', 'Nhân sự']] }] : []),
-    { id: 'account', links: [['/thong_bao', 'Thông báo'], ['/tai-khoan', 'Tài khoản']] },
+    { id: 'account', links: [['/tin-nhan', 'Tin nhắn'], ['/tai-khoan', 'Tài khoản']] },
   ]
   const drawerLinkClass = (active: boolean) => `flex min-h-11 items-center rounded-lg px-4 py-2 text-base ${active ? 'bg-emerald-900 font-medium text-white' : 'text-gray-800 hover:bg-emerald-50'}`
 
@@ -144,16 +154,16 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
           <span className="sunsilk-brand-copy"><span className="sunsilk-brand-name">SUNSILK</span><span className="sunsilk-brand-description">QUẢN LÝ NHÀ TRỌ</span></span>
         </Link>
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
-         <Link to="/thong_bao" aria-label={hasUnreadNotifications ? 'Thông báo, có thông báo chưa đọc' : 'Thông báo'} aria-current={pathname === '/thong_bao' ? 'page' : undefined} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${pathname === '/thong_bao' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-emerald-900 hover:bg-emerald-50'}`}>
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+         <Link to="/tin-nhan" aria-label={hasUnreadNotifications ? 'Tin nhắn, có tin chưa đọc' : 'Tin nhắn'} aria-current={pathname === '/tin-nhan' ? 'page' : undefined} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${pathname === '/tin-nhan' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-emerald-900 hover:bg-emerald-50'}`}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.6-3.1A7.5 7.5 0 1 1 20 11.5Z" /><path d="M9 11.5h7" /></svg>
           {hasUnreadNotifications && <span aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
          </Link>
-            {noticePopup > 0 && pathname !== '/thong_bao' && (
+            {noticePopup > 0 && pathname !== '/tin-nhan' && (
             <div role="status" className="fixed right-4 top-[88px] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-emerald-100 bg-white p-4 shadow-lg">
-              <p className="text-sm font-semibold text-emerald-950">Bạn có {noticePopup} thông báo mới</p>
+              <p className="text-sm font-semibold text-emerald-950">Bạn có {noticePopup} tin nhắn mới</p>
               <p className="mt-1 text-xs text-gray-600">Nhấn để xem nội dung chi tiết.</p>
               <div className="mt-3 flex gap-2">
-                <Link to="/thong_bao" onClick={() => setNoticePopup(0)} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Xem ngay</Link>
+                <Link to="/tin-nhan" onClick={() => setNoticePopup(0)} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Xem ngay</Link>
                 <button type="button" onClick={() => setNoticePopup(0)} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">Để sau</button>
               </div>
             </div>

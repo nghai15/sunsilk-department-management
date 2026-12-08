@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../services/supabase'
 import { useAuth } from '../auth/useAuth'
+import { devicePushConfigured, enableDevicePush } from './devicePush'
 import { Modal, inputClass, primaryClass, errorMessage } from '../../components/Modal'
 
 type Notice = { id: string; tieu_de: string; noi_dung: string; duong_dan: string | null; tao_luc: string; doc_luc: string | null }
@@ -78,15 +79,7 @@ export default function NotificationsPage() {
   async function enablePush() {
     setBusy(true); setError('')
     try {
-      if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('Trình duyệt này chưa hỗ trợ thông báo đẩy.')
-      if (await Notification.requestPermission() !== 'granted') throw new Error('Bạn chưa cho phép nhận thông báo trên thiết bị này.')
-      const registration = await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready
-      const key = import.meta.env.VITE_VAPID_PUBLIC_KEY.replace(/-/g, '+').replace(/_/g, '/')
-      const bytes = Uint8Array.from(atob(key.padEnd(Math.ceil(key.length / 4) * 4, '=')), char => char.charCodeAt(0))
-      const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes })
-      const json = subscription.toJSON()
-      const result = await supabase.from('dang_ky_push').upsert({ nguoi_dung_id: user!.id, endpoint: subscription.endpoint, p256dh: json.keys!.p256dh, khoa_auth: json.keys!.auth }, { onConflict: 'endpoint' })
-      if (result.error) throw result.error
+      await enableDevicePush(user!.id)
       setMessage('Đã bật thông báo trên thiết bị này.')
     } catch (err) { setError(errorMessage(err)) } finally { setBusy(false) }
   }
@@ -100,7 +93,7 @@ export default function NotificationsPage() {
     <div className="mb-5 flex flex-wrap items-center gap-4 text-sm">
       <label className="flex gap-2"><input type="checkbox" checked={unread} onChange={event => { setUnread(event.target.checked); setPage(0) }} />Chỉ chưa đọc</label>
       <button disabled={busy} className="text-emerald-900 underline" onClick={() => void markRead()}>Đánh dấu tất cả đã đọc</button>
-      {import.meta.env.VITE_VAPID_PUBLIC_KEY && <button disabled={busy} className="text-emerald-900 underline" onClick={() => void enablePush()}>Bật thông báo trên thiết bị</button>}
+      {devicePushConfigured && <button disabled={busy} className="text-emerald-900 underline" onClick={() => void enablePush()}>Bật thông báo trên thiết bị</button>}
     </div>
 
     {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}

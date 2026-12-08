@@ -12,6 +12,7 @@ import ForgotPasswordPage from './features/auth/ForgotPasswordPage'
 import PropertiesPage from './features/properties/PropertiesPage'
 import ContractsPage from './features/contracts/ContractsPage'
 import NotificationsPage from './features/notifications/NotificationsPage'
+import MessagesPage from './features/messages/MessagesPage'
 import StaffAccountsPage from './features/staff/StaffAccountsPage'
 import AccountPage from './features/auth/AccountPage'
 import TenantIssuesPage from './features/issues/TenantIssuesPage'
@@ -34,6 +35,7 @@ export default function App() {
           </Route>
           <Route path="/hop-dong" element={<ContractsPage />} />
           <Route path="/thong_bao" element={<NotificationsPage />} />
+          <Route path="/tin-nhan" element={<MessagesPage />} />
           <Route path="/tai-khoan" element={<AccountPage />} />
           <Route path="/issues" element={<TenantIssuesPage />} />
           <Route path="/issues/:issueId" element={<TenantIssuesPage />} />

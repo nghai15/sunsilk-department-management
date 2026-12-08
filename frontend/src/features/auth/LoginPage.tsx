@@ -6,7 +6,8 @@ import './login.css'
 export default function LoginPage() {
   const { user, signIn, error: authError } = useAuth()
   const location = useLocation()
-  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? '/'
+  const requested = (location.state as { from?: { pathname: string; search?: string; hash?: string } } | null)?.from
+  const from = requested ? { pathname: requested.pathname, search: requested.search, hash: requested.hash } : '/'
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [visible, setVisible] = useState(false)
