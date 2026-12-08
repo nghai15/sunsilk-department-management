@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../../services/supabase'
 import { useAuth } from '../auth/useAuth'
 import { BillingNavigation } from './BillingNavigation'
-import { TenantReceipt } from './TenantReceipt'
 import { TenantBillingFlow, money, type BillingConfig } from './TenantBillingFlow'
 import { toBill, type BillRow } from './billingInvoice'
 
@@ -73,7 +72,7 @@ export default function TenantInvoicesPage() {
     <BillingNavigation />
     {loading ? <p className="p-6" role="status">Đang tải hóa đơn…</p>
       : error ? <div className="p-6"><p role="alert">{error}</p><button className="mt-3 underline" onClick={() => setRetry(n => n + 1)}>Thử lại</button></div>
-        : billId && config ? <>{invoices[0]?.la_ban_nhap && invoices[0]?.ghi_chu_kiem_tra && <div className="p-6" role="alert"><p className="bill-error">Yêu cầu gửi lại: {invoices[0].ghi_chu_kiem_tra}</p><Link className="bill-primary mt-3" to={`/billing/chi-so?contract=${invoices[0].hop_dong_id}&period=${invoices[0].ky}`}>Nhập và chụp lại công tơ</Link></div>}<TenantBillingFlow key={`${billId}-${retry}`} config={config} invoiceOnly onPaymentUpdated={paymentUpdated} />{config.initialBill && !config.initialBill.draft && !config.initialBill.pending && config.initialBill.remaining > 0 && invoices[0] && <details className="mx-6 my-4 rounded-xl border p-4"><summary className="cursor-pointer">Cần hỗ trợ đối soát? Gửi biên lai</summary><TenantReceipt billId={billId} roomId={invoices[0].phong_id} room={config.room} period={config.period} remaining={config.initialBill.remaining} onSent={() => setRetry(n => n + 1)} /></details>}</>
+        : billId && config ? <>{invoices[0]?.la_ban_nhap && invoices[0]?.ghi_chu_kiem_tra && <div className="p-6" role="alert"><p className="bill-error">Yêu cầu gửi lại: {invoices[0].ghi_chu_kiem_tra}</p><Link className="bill-primary mt-3" to={`/billing/chi-so?contract=${invoices[0].hop_dong_id}&period=${invoices[0].ky}`}>Nhập và chụp lại công tơ </Link></div>} <TenantBillingFlow key={`${billId}-${retry}`} config={config} invoiceOnly onPaymentUpdated={paymentUpdated} /></>
           : <main className="tenant-billing"><div className="billing-title"><div><p className="eyebrow">HÓA ĐƠN & THANH TOÁN</p><h1>Hóa đơn của bạn</h1><p>Theo dõi hóa đơn tạm tính, đã phát hành và thông tin thanh toán.</p></div></div>
             {invoices.length === 0 ? <section className="meter-card"><h2>Chưa có hóa đơn</h2><p>Hóa đơn sẽ xuất hiện ở đây sau khi được phát hành.</p></section>
               : <div className="meter-stack">{invoices.map(bill => <Link key={bill.id} to={`/billing/${bill.id}`} className="meter-card flex items-center justify-between gap-4 flex-wrap hover:border-emerald-700"><div><h2>Tháng {bill.thang_nam}</h2><p className="text-sm text-gray-500">{bill.phong_tro ? `Phòng ${bill.phong_tro.so_phong} · ` : ''}Hạn {new Date(`${bill.han_thanh_toan}T00:00:00`).toLocaleDateString('vi-VN')}</p><span className="text-xs">{bill.la_ban_nhap ? (bill.ghi_chu_kiem_tra ? 'Cần nhập và chụp lại công tơ' : 'Chờ kiểm tra chỉ số') : labels[bill.trang_thai_thanh_toan] ?? bill.trang_thai_thanh_toan}</span></div><div className="text-right"><strong className="text-xl">{money(Number(bill.tong_tien))}</strong><p className="text-sm">Xem hóa đơn →</p></div></Link>)}</div>}

@@ -22,3 +22,13 @@ input, textarea, select { font-size: 16px; }
   .sunsilk-brand-mark { width: 44px; height: 44px; flex-basis: 44px; }
   .sunsilk-brand-copy { display: none; }
 }
+select option:disabled { color: #111827; font-weight: 700; }
+
+/* Link gạch chân -> nút bấm, đồng bộ với .dash-button */
+button.underline, a.underline, button.bill-link, a.bill-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border: 1px solid #dce5df; border-radius: 9px; background: #fff; color: #315647; font-size: 13px; font-weight: 600; line-height: 1.2; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s; }
+button.underline:hover:not(:disabled), a.underline:hover, button.bill-link:hover:not(:disabled), a.bill-link:hover { background: #eef5f1; border-color: #b9d1c5; }
+button.underline:focus-visible, a.underline:focus-visible, button.bill-link:focus-visible, a.bill-link:focus-visible { outline: 3px solid #82bba6; outline-offset: 2px; }
+button.underline:disabled, button.bill-link:disabled { opacity: .5; cursor: not-allowed; }
+/* Nút nguy hiểm (Xóa, Gỡ, Quyết toán...) nhận từ class text-red-* */
+button.underline[class*="text-red"], a.underline[class*="text-red"] { color: #a3422b; border-color: #f0c9c0; }
+button.underline[class*="text-red"]:hover:not(:disabled), a.underline[class*="text-red"]:hover { background: #fff0e9; border-color: #e3a899; }

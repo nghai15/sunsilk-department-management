@@ -1,9 +1,18 @@
 import PasswordInput from '../../components/PasswordInput'
 import { useState, type FormEvent } from 'react'
+import AccountAvatar from './AccountAvatar'
 import { supabase } from '../../services/supabase'
 import { useAuth } from './useAuth'
 import { normalizePhone } from '../../utils/phone'
-import { inputClass, primaryClass } from '../../components/Modal'
+import '../dashboard/dashboard.css'
+import './account.css'
+
+const NHAN_VAI_TRO = {
+  quan_tri: 'Quản trị hệ thống',
+  chu_tro: 'Chủ trọ',
+  quan_ly: 'Quản lý',
+  nguoi_thue: 'Người thuê',
+} as const
 
 export default function AccountPage() {
   const { user, updateProfileName } = useAuth()
@@ -28,6 +37,7 @@ export default function AccountPage() {
       setSavingProfile(false)
     }
   }
+
   async function change(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return
     const form = event.currentTarget; const data = new FormData(form)
@@ -43,17 +53,60 @@ export default function AccountPage() {
       form.reset(); setMessage('Đã đổi mật khẩu thành công.')
     } catch (e) { setError(e instanceof Error ? e.message : 'Không đổi được mật khẩu.') } finally { setBusy(false) }
   }
-  return <main className="p-6"><h1 className="text-2xl font-semibold">Tài khoản của tôi</h1>{user?.vaiTro === 'chu_tro' ? (
-    <form onSubmit={saveProfile} className="my-6 max-w-lg space-y-4 rounded-xl border bg-white p-5">
-      <h2 className="font-semibold">Thông tin cá nhân</h2>
-      <label className="block text-sm">Họ và tên
-        <input key={user.hoTen} name="name" defaultValue={user.hoTen} required maxLength={100} autoComplete="name" disabled={savingProfile} className={inputClass} />
-      </label>
-      <p className="text-sm text-gray-600">Số điện thoại đăng nhập <span className="block">{user.soDienThoai}</span></p>
-      {profileResult && <p role={profileResult.error ? 'alert' : 'status'} className={profileResult.error ? 'text-red-700' : 'text-emerald-800'}>{profileResult.text}</p>}
-      <button type="submit" disabled={savingProfile} className={primaryClass}>{savingProfile ? 'Đang lưu…' : 'Lưu thông tin'}</button>
-    </form>
-  ) : <section className="my-6 rounded-xl border bg-white p-5"><h2 className="font-semibold">{user?.hoTen}</h2><p className="mt-2 text-gray-600">{user?.soDienThoai}</p></section>}
-  <form onSubmit={change} className="max-w-lg space-y-4 rounded-xl border bg-white p-5"><h2 className="font-semibold">Đổi mật khẩu</h2><label className="block text-sm">Mật khẩu hiện tại<PasswordInput required className={inputClass} name="current" autoComplete="current-password" disabled={busy} /></label><label className="block text-sm">Mật khẩu mới<PasswordInput required minLength={8} maxLength={72} className={inputClass} name="password" autoComplete="new-password" aria-describedby="password-guidance" disabled={busy} /><span id="password-guidance" className="mt-2 block text-xs leading-relaxed text-gray-600">Mật khẩu từ 8–72 ký tự. Nên kết hợp chữ và số, tránh dùng số điện thoại hoặc ngày sinh.</span></label><label className="block text-sm">Xác nhận mật khẩu mới<PasswordInput required minLength={8} maxLength={72} className={inputClass} name="confirmation" autoComplete="new-password" disabled={busy} /></label>{error && <p role="alert" className="text-red-700">{error}</p>}{message && <p role="status" className="text-emerald-800">{message}</p>}<button disabled={busy} className={primaryClass}>{busy ? 'Đang lưu…' : 'Đổi mật khẩu'}</button></form></main>
-}
 
+  return <main className="dashboard">
+    <div className="dash-heading">
+      <div>
+        <p className="dash-eyebrow">SUNSILK / TÀI KHOẢN</p>
+        <h1>Tài khoản của tôi</h1>
+        <p>Quản lý thông tin cá nhân và bảo mật đăng nhập.</p>
+      </div>
+    </div>
+
+    <div className="acc-grid">
+      <aside className="dash-panel acc-profile" aria-label="Tóm tắt tài khoản">
+      <AccountAvatar />        
+      <h2 className="acc-name">{user?.hoTen}</h2>
+        <span className="dash-badge">{user ? NHAN_VAI_TRO[user.vaiTro] : ''}</span>
+        <dl className="acc-meta">
+          <div><dt>Đăng nhập bằng</dt><dd>{user?.soDienThoai}</dd></div>
+          <div><dt>Vai trò</dt><dd>{user ? NHAN_VAI_TRO[user.vaiTro] : ''}</dd></div>
+        </dl>
+      </aside>
+
+      <div className="acc-forms">
+        {user?.vaiTro === 'chu_tro' && (
+          <form onSubmit={saveProfile} className="dash-panel acc-form">
+            <div className="dash-panel-heading"><div><h2>Thông tin cá nhân</h2><p>Họ và tên hiển thị trong hệ thống.</p></div></div>
+            <label className="acc-field">Họ và tên
+              <input key={user.hoTen} name="name" defaultValue={user.hoTen} required maxLength={100} autoComplete="name" disabled={savingProfile} className="acc-input" />
+            </label>
+            <label className="acc-field">Số điện thoại đăng nhập
+              <input value={user.soDienThoai} readOnly aria-readonly="true" className="acc-input" />
+              <span className="acc-hint">Số điện thoại dùng để đăng nhập nên không thể tự thay đổi.</span>
+            </label>
+            {profileResult && <p role={profileResult.error ? 'alert' : 'status'} className={`acc-alert ${profileResult.error ? 'err' : 'ok'}`}>{profileResult.text}</p>}
+            <div className="acc-actions"><button type="submit" disabled={savingProfile} className="dash-button primary">{savingProfile ? 'Đang lưu…' : 'Lưu thông tin'}</button></div>
+          </form>
+        )}
+
+        <form onSubmit={change} className="dash-panel acc-form">
+          <div className="dash-panel-heading"><div><h2>Đổi mật khẩu</h2><p>Dùng mật khẩu riêng, không trùng với tài khoản khác.</p></div></div>
+          <label className="acc-field">Mật khẩu hiện tại
+            <PasswordInput required className="acc-input" name="current" autoComplete="current-password" disabled={busy} />
+          </label>
+          <label className="acc-field">Mật khẩu mới
+            <PasswordInput required minLength={8} maxLength={72} className="acc-input" name="password" autoComplete="new-password" aria-describedby="password-guidance" disabled={busy} />
+            <span id="password-guidance" className="acc-hint">Từ 8–72 ký tự. Nên kết hợp chữ và số, tránh dùng số điện thoại hoặc ngày sinh.</span>
+          </label>
+          <label className="acc-field">Xác nhận mật khẩu mới
+            <PasswordInput required minLength={8} maxLength={72} className="acc-input" name="confirmation" autoComplete="new-password" disabled={busy} />
+          </label>
+          {error && <p role="alert" className="acc-alert err">{error}</p>}
+          {message && <p role="status" className="acc-alert ok">{message}</p>}
+          <div className="acc-actions"><button type="submit" disabled={busy} className="dash-button primary">{busy ? 'Đang lưu…' : 'Đổi mật khẩu'}</button></div>
+        </form>
+      </div>
+    </div>
+  </main>
+}

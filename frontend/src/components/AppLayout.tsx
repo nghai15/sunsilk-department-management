@@ -42,6 +42,56 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   }
   const location = useLocation()
   const { pathname } = location
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [noticePopup, setNoticePopup] = useState(0)
+  const hasUnreadNotifications = unreadCount > 0
+  useEffect(() => {
+    if (!user?.id) return
+    let cancelled = false
+    let live = false
+    let tick = 0
+    const loadUnread = async () => {
+      const result = await supabase.from('thong_bao').select('id', { count: 'exact', head: true }).eq('nguoi_nhan_id', user.id).is('doc_luc', null)
+      if (cancelled || result.error || result.count === null) return
+      const count = result.count
+      setUnreadCount(count)
+      const key = `sunsilk-bao-thong-bao:${user.id}`
+      let announced = 0
+      try { announced = Number(sessionStorage.getItem(key)) || 0 } catch { /* không dùng được bộ nhớ phiên */ }
+      if (count > announced) setNoticePopup(count)
+      else setNoticePopup(current => Math.min(current, count))
+      if (count !== announced) {
+        try { sessionStorage.setItem(key, String(count)) } catch { /* bỏ qua */ }
+      }
+    }
+    void loadUnread()
+    const channel = supabase.channel(`app-notifications-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'thong_bao', filter: `nguoi_nhan_id=eq.${user.id}` }, () => { void loadUnread() })
+      .subscribe(status => {
+        live = status === 'SUBSCRIBED'
+        if (live) void loadUnread()
+      })
+    // Realtime lỗi thì kiểm tra mỗi 5 giây; realtime ổn thì chỉ kiểm tra bù mỗi 30 giây
+    const timer = window.setInterval(() => {
+      tick += 1
+      if (!live || tick % 6 === 0) void loadUnread()
+    }, 5000)
+    const onFocus = () => { void loadUnread() }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onFocus)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onFocus)
+      void supabase.removeChannel(channel)
+    }
+  }, [user?.id])
+  useEffect(() => {
+    if (!noticePopup) return
+    const timer = window.setTimeout(() => setNoticePopup(0), 10000)
+    return () => window.clearTimeout(timer)
+  }, [noticePopup])
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuLocation, setMenuLocation] = useState(location)
   if (menuLocation !== location) {
@@ -68,7 +118,7 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   const admin = user?.vaiTro === 'chu_tro' || user?.vaiTro === 'quan_tri'
   const linkGroups = [
     { id: 'operations', links: [['/', 'Tổng quan'], ...(staff ? [['/khu-phong', 'Khu & phòng']] : []), ['/hop-dong', 'Hợp đồng'], ['/billing', 'Hóa đơn & thanh toán'], ...(admin ? [['/nguoi-thue', 'Người thuê']] : []), [staff ? '/issue-management' : '/issues', 'Sự cố']] },
-    ...(admin ? [{ id: 'staff', links: [['/nhan-su', 'Nhân sự'], ['/phan-cong', 'Phân công']] }] : []),
+    ...(admin ? [{ id: 'staff', links: [['/nhan-su', 'Nhân sự']] }] : []),
     { id: 'account', links: [['/thong_bao', 'Thông báo'], ['/tai-khoan', 'Tài khoản']] },
   ]
   const drawerLinkClass = (active: boolean) => `flex min-h-11 items-center rounded-lg px-4 py-2 text-base ${active ? 'bg-emerald-900 font-medium text-white' : 'text-gray-800 hover:bg-emerald-50'}`
@@ -94,12 +144,20 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
           <span className="sunsilk-brand-copy"><span className="sunsilk-brand-name">SUNSILK</span><span className="sunsilk-brand-description">QUẢN LÝ NHÀ TRỌ</span></span>
         </Link>
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
-          <Link to="/thong_bao" aria-label="Thông báo" aria-current={pathname === '/thong_bao' ? 'page' : undefined} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${pathname === '/thong_bao' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-emerald-900 hover:bg-emerald-50'}`}>
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-              <path d="M10 21h4" />
-            </svg>
-          </Link>
+         <Link to="/thong_bao" aria-label={hasUnreadNotifications ? 'Thông báo, có thông báo chưa đọc' : 'Thông báo'} aria-current={pathname === '/thong_bao' ? 'page' : undefined} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${pathname === '/thong_bao' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-emerald-900 hover:bg-emerald-50'}`}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+          {hasUnreadNotifications && <span aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+         </Link>
+            {noticePopup > 0 && pathname !== '/thong_bao' && (
+            <div role="status" className="fixed right-4 top-[88px] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-emerald-100 bg-white p-4 shadow-lg">
+              <p className="text-sm font-semibold text-emerald-950">Bạn có {noticePopup} thông báo mới</p>
+              <p className="mt-1 text-xs text-gray-600">Nhấn để xem nội dung chi tiết.</p>
+              <div className="mt-3 flex gap-2">
+                <Link to="/thong_bao" onClick={() => setNoticePopup(0)} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Xem ngay</Link>
+                <button type="button" onClick={() => setNoticePopup(0)} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">Để sau</button>
+              </div>
+            </div>
+          )}
           <div className="min-w-0"><ProfileSummary roleLabel={user ? NHAN_VAI_TRO[user.vaiTro] : ''} onLogout={() => { setLogoutError(''); logoutDialog.current?.showModal() }} /></div>
         </div>
       </header>

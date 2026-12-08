@@ -870,7 +870,7 @@ END $$;
 REVOKE ALL ON FUNCTION public.duyet_yeu_cau_hop_dong(uuid,boolean,date,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.duyet_yeu_cau_hop_dong(uuid,boolean,date,text) TO authenticated;
 
-INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES('hop-dong-goc','hop-dong-goc',false,5242880,ARRAY['image/jpeg','image/png','image/webp']) ON CONFLICT(id) DO UPDATE SET public=false,file_size_limit=EXCLUDED.file_size_limit,allowed_mime_types=EXCLUDED.allowed_mime_types;
+INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES('hop-dong-goc','hop-dong-goc',false,5242880,ARRAY['image/jpeg','image/png','image/webp','application/pdf']) ON CONFLICT(id) DO UPDATE SET public=false,file_size_limit=EXCLUDED.file_size_limit,allowed_mime_types=EXCLUDED.allowed_mime_types;
 DROP POLICY IF EXISTS hop_dong_goc_xem ON storage.objects;
 CREATE POLICY hop_dong_goc_xem ON storage.objects FOR SELECT TO authenticated USING(bucket_id='hop-dong-goc' AND (la_nguoi_thue_hop_dong(uuid_an_toan((storage.foldername(name))[1])) OR la_nhan_su_hop_dong(uuid_an_toan((storage.foldername(name))[1]))));
 DROP POLICY IF EXISTS hop_dong_goc_them ON storage.objects;
@@ -883,7 +883,7 @@ BEGIN
  IF cardinality(NEW.anh_hop_dong)>10 THEN RAISE EXCEPTION 'Tối đa 10 ảnh hợp đồng'; END IF;
  IF TG_OP='INSERT' OR NEW.anh_hop_dong IS DISTINCT FROM OLD.anh_hop_dong THEN
   FOREACH p IN ARRAY NEW.anh_hop_dong LOOP
-   IF p IS NULL OR split_part(p,'/',1)<>NEW.id::text OR p !~* '\.(jpg|jpeg|png|webp)$' OR NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='hop-dong-goc' AND name=p) THEN RAISE EXCEPTION 'Ảnh hợp đồng không hợp lệ'; END IF;
+   IF p IS NULL OR split_part(p,'/',1)<>NEW.id::text OR p !~* '\.(jpg|jpeg|png|webp|pdf)$' OR NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='hop-dong-goc' AND name=p) THEN RAISE EXCEPTION 'Ảnh hợp đồng không hợp lệ'; END IF;
   END LOOP;
  END IF;
  RETURN NEW;
@@ -1256,5 +1256,71 @@ WITH CHECK(bucket_id='anh-dai-dien' AND (storage.foldername(name))[1]=auth.uid()
 DROP POLICY IF EXISTS avatar_own_delete ON storage.objects;
 CREATE POLICY avatar_own_delete ON storage.objects FOR DELETE TO authenticated
 USING(bucket_id='anh-dai-dien' AND (storage.foldername(name))[1]=auth.uid()::text);
+
+ALTER TABLE public.thanh_toan ADD COLUMN IF NOT EXISTS phuong_thuc text NOT NULL DEFAULT 'chuyen_khoan', ADD COLUMN IF NOT EXISTS so_bien_lai text, ADD COLUMN IF NOT EXISTS ngay_thu date, ADD COLUMN IF NOT EXISTS nguoi_thu_id uuid REFERENCES public.nguoi_dung(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS bao_sai_luc timestamptz, ADD COLUMN IF NOT EXISTS ly_do_bao_sai text, ADD COLUMN IF NOT EXISTS huy_luc timestamptz;
+
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'thanh_toan_phuong_thuc_check') THEN ALTER TABLE public.thanh_toan ADD CONSTRAINT thanh_toan_phuong_thuc_check CHECK (phuong_thuc IN ('chuyen_khoan', 'tien_mat')); END IF; END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_thanh_toan_so_bien_lai ON public.thanh_toan(so_bien_lai) WHERE so_bien_lai IS NOT NULL;
+CREATE SEQUENCE IF NOT EXISTS public.seq_bien_lai_tien_mat;
+
+CREATE OR REPLACE FUNCTION public.bao_ve_thu_tien_mat() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ BEGIN IF current_user='authenticated' AND (CASE TG_OP WHEN 'INSERT' THEN NEW.phuong_thuc='tien_mat' WHEN 'DELETE' THEN OLD.phuong_thuc='tien_mat' ELSE OLD.phuong_thuc='tien_mat' OR NEW.phuong_thuc='tien_mat' END) THEN RAISE EXCEPTION 'Khoản thu tiền mặt chỉ được ghi nhận, hủy hoặc báo sai qua chức năng riêng' USING ERRCODE='42501'; END IF; IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW; END $$;
+
+DROP TRIGGER IF EXISTS trg_bao_ve_thu_tien_mat ON public.thanh_toan;
+CREATE TRIGGER trg_bao_ve_thu_tien_mat BEFORE INSERT OR UPDATE OR DELETE ON public.thanh_toan FOR EACH ROW EXECUTE FUNCTION public.bao_ve_thu_tien_mat();
+
+CREATE OR REPLACE FUNCTION public.thu_tien_mat(p_hoa_don_id uuid,p_so_tien numeric,p_ngay date,p_ghi_chu text DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE b hoa_don; v_paid numeric; v_so text; v_tenant uuid; v_today date:=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date;
+BEGIN
+IF auth.uid() IS NULL OR NOT public.la_nhan_su_hoa_don(p_hoa_don_id) THEN RAISE EXCEPTION 'Bạn không có quyền thu tiền hóa đơn này' USING ERRCODE='42501'; END IF;
+SELECT * INTO b FROM public.hoa_don WHERE id=p_hoa_don_id FOR UPDATE;
+IF NOT FOUND THEN RAISE EXCEPTION 'Không tìm thấy hóa đơn' USING ERRCODE='P0002'; END IF;
+IF b.la_ban_nhap THEN RAISE EXCEPTION 'Hóa đơn chưa phát hành, chưa thể thu tiền' USING ERRCODE='22023'; END IF;
+IF p_so_tien IS NULL OR p_so_tien<=0 OR p_so_tien<>trunc(p_so_tien) OR p_so_tien>9999999999 THEN RAISE EXCEPTION 'Số tiền phải là số nguyên dương' USING ERRCODE='22023'; END IF;
+IF p_ngay IS NULL OR p_ngay>v_today OR p_ngay<v_today-60 THEN RAISE EXCEPTION 'Ngày thu không hợp lệ' USING ERRCODE='22023'; END IF;
+SELECT COALESCE(SUM(so_tien),0) INTO v_paid FROM public.thanh_toan WHERE hoa_don_id=b.id AND trang_thai='da_duyet';
+IF p_so_tien>b.tong_tien-v_paid THEN RAISE EXCEPTION 'Số tiền vượt quá số còn phải thu (%)',b.tong_tien-v_paid USING ERRCODE='22023'; END IF;
+v_so:='TM'||to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh','YYMMDD')||'-'||lpad(nextval('public.seq_bien_lai_tien_mat')::text,5,'0');
+INSERT INTO public.thanh_toan(hoa_don_id,so_tien,trang_thai,nguoi_gui_id,nguoi_duyet_id,duyet_luc,ghi_chu,ma_giao_dich,phuong_thuc,so_bien_lai,ngay_thu,nguoi_thu_id) VALUES(b.id,p_so_tien,'da_duyet',auth.uid(),auth.uid(),now(),NULLIF(trim(p_ghi_chu),''),v_so,'tien_mat',v_so,p_ngay,auth.uid());
+PERFORM public.dong_bo_trang_thai_hoa_don(b.id);
+SELECT nguoi_thue_id INTO v_tenant FROM public.hop_dong WHERE id=b.hop_dong_id;
+IF v_tenant IS NOT NULL THEN PERFORM public.gui_thong_bao(ARRAY[v_tenant],'thanh_toan','Đã ghi nhận thu tiền mặt','Biên lai '||v_so||': '||p_so_tien::bigint||' đồng cho hóa đơn '||b.thang_nam||'. Nếu thông tin chưa đúng, hãy báo lại trong 7 ngày.','/billing/'||b.id,jsonb_build_object('hoa_don_id',b.id,'so_bien_lai',v_so)); END IF;
+RETURN jsonb_build_object('so_bien_lai',v_so,'con_lai',b.tong_tien-v_paid-p_so_tien);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.bao_sai_thu_tien_mat(p_id uuid,p_ly_do text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE t thanh_toan; b hoa_don; r phong_tro;
+BEGIN
+SELECT * INTO t FROM public.thanh_toan WHERE id=p_id AND phuong_thuc='tien_mat' FOR UPDATE;
+IF NOT FOUND THEN RAISE EXCEPTION 'Không tìm thấy khoản thu tiền mặt' USING ERRCODE='P0002'; END IF;
+SELECT * INTO b FROM public.hoa_don WHERE id=t.hoa_don_id;
+IF auth.uid() IS NULL OR NOT public.la_nguoi_thue_hop_dong(b.hop_dong_id) THEN RAISE EXCEPTION 'Bạn không có quyền với khoản thu này' USING ERRCODE='42501'; END IF;
+IF t.trang_thai<>'da_duyet' THEN RAISE EXCEPTION 'Khoản thu này không còn hiệu lực' USING ERRCODE='22023'; END IF;
+IF t.bao_sai_luc IS NOT NULL THEN RAISE EXCEPTION 'Bạn đã báo sai khoản thu này' USING ERRCODE='22023'; END IF;
+IF now()>t.duyet_luc+interval '7 days' THEN RAISE EXCEPTION 'Đã quá 7 ngày kể từ lúc ghi nhận' USING ERRCODE='22023'; END IF;
+IF length(trim(COALESCE(p_ly_do,'')))<5 THEN RAISE EXCEPTION 'Hãy mô tả vì sao thông tin chưa đúng' USING ERRCODE='22023'; END IF;
+UPDATE public.thanh_toan SET bao_sai_luc=now(),ly_do_bao_sai=trim(p_ly_do) WHERE id=t.id;
+SELECT * INTO r FROM public.phong_tro WHERE id=b.phong_id;
+PERFORM public.gui_thong_bao(public.ds_nhan_su_khu_tro(r.khu_tro_id),'thanh_toan','Phòng '||r.so_phong||' báo sai khoản thu tiền mặt',left(trim(p_ly_do),200),'/billing/'||b.id,jsonb_build_object('hoa_don_id',b.id,'thanh_toan_id',t.id));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.huy_thu_tien_mat(p_id uuid,p_ly_do text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE t thanh_toan;
+BEGIN
+SELECT * INTO t FROM public.thanh_toan WHERE id=p_id AND phuong_thuc='tien_mat' FOR UPDATE;
+IF NOT FOUND THEN RAISE EXCEPTION 'Không tìm thấy khoản thu tiền mặt' USING ERRCODE='P0002'; END IF;
+IF auth.uid() IS NULL OR NOT public.la_nhan_su_hoa_don(t.hoa_don_id) THEN RAISE EXCEPTION 'Bạn không có quyền hủy khoản thu này' USING ERRCODE='42501'; END IF;
+IF t.trang_thai<>'da_duyet' THEN RAISE EXCEPTION 'Khoản thu này đã được hủy' USING ERRCODE='22023'; END IF;
+IF length(trim(COALESCE(p_ly_do,'')))<5 THEN RAISE EXCEPTION 'Nhập lý do hủy' USING ERRCODE='22023'; END IF;
+UPDATE public.thanh_toan SET trang_thai='tu_choi',ly_do_tu_choi='Hủy thu tiền mặt: '||trim(p_ly_do),huy_luc=now() WHERE id=t.id;
+PERFORM public.dong_bo_trang_thai_hoa_don(t.hoa_don_id);
+END $$;
+
+REVOKE ALL ON FUNCTION public.thu_tien_mat(uuid,numeric,date,text) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.bao_sai_thu_tien_mat(uuid,text) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.huy_thu_tien_mat(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.thu_tien_mat(uuid,numeric,date,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.bao_sai_thu_tien_mat(uuid,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.huy_thu_tien_mat(uuid,text) TO authenticated;  
 
 COMMIT;

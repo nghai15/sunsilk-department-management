@@ -13,7 +13,6 @@ import PropertiesPage from './features/properties/PropertiesPage'
 import ContractsPage from './features/contracts/ContractsPage'
 import NotificationsPage from './features/notifications/NotificationsPage'
 import StaffAccountsPage from './features/staff/StaffAccountsPage'
-import AssignmentsPage from './features/staff/AssignmentsPage'
 import AccountPage from './features/auth/AccountPage'
 import TenantIssuesPage from './features/issues/TenantIssuesPage'
 
@@ -28,7 +27,6 @@ export default function App() {
           <Route element={<RequireAuth roles={['chu_tro', 'quan_tri']} />}>
             <Route path="/nguoi-thue" element={<TenantsPage />} />
             <Route path="/nhan-su" element={<StaffAccountsPage />} />
-            <Route path="/phan-cong" element={<AssignmentsPage />} />
           </Route>
           <Route element={<RequireAuth roles={['chu_tro', 'quan_tri', 'quan_ly']} />}>
             <Route path="/khu-phong" element={<PropertiesPage />} />
