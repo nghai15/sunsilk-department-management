@@ -131,6 +131,7 @@ function Conversation({ thread, title, userId, revision }: { thread: Thread; tit
   const [refresh, setRefresh] = useState(0)
   const log = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const sendInProgress = useRef(false)
   const newest = messages[0]?.id
   const { kenh, luong_id } = thread
 
@@ -182,7 +183,8 @@ function Conversation({ thread, title, userId, revision }: { thread: Thread; tit
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if ((!draft.trim() && !attachment) || sending) return
+    if ((!draft.trim() && !attachment) || sendInProgress.current) return
+    sendInProgress.current = true
     setSending(true)
     setSendError('')
     let uploadedPath: string | null = null
@@ -203,6 +205,7 @@ function Conversation({ thread, title, userId, revision }: { thread: Thread; tit
       if (uploadedPath) await supabase.storage.from(attachmentBucket).remove([uploadedPath])
       setSendError(error instanceof Error ? error.message : 'Không gửi được tin nhắn. Vui lòng thử lại.')
     } finally {
+      sendInProgress.current = false
       setSending(false)
     }
   }
@@ -234,6 +237,11 @@ function Conversation({ thread, title, userId, revision }: { thread: Thread; tit
       <label htmlFor="message-body" className="sr-only">Nội dung tin nhắn</label>
       <div className="rounded-2xl border border-gray-300 bg-white p-2 focus-within:border-emerald-600">
         <textarea id="message-body" rows={2} maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} disabled={sending}
+          onKeyDown={event => {
+            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
+            event.preventDefault()
+            if (!event.repeat) event.currentTarget.form?.requestSubmit()
+          }}
           className="block w-full resize-y rounded-lg border-0 p-2 text-base focus-visible:outline-2 focus-visible:outline-emerald-700" placeholder="Nhập tin nhắn…" />
         {attachment && <AttachmentPreview file={attachment} />}
         <div className="mt-1 flex min-w-0 items-center gap-2">
@@ -296,18 +304,19 @@ function AttachmentPreview({ file }: { file: File }) {
 
 function MessageAttachment({ path, mime }: { path: string; mime: string }) {
   const [url, setUrl] = useState('')
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const video = mime.startsWith('video/')
 
-  async function open() {
-    setLoading(true)
-    setError('')
-    const result = await supabase.storage.from(attachmentBucket).createSignedUrl(path, 600)
-    if (result.error) setError('Không tải được tệp. Vui lòng thử lại.')
-    else setUrl(result.data.signedUrl)
-    setLoading(false)
-  }
+  useEffect(() => {
+    let cancelled = false
+    void supabase.storage.from(attachmentBucket).createSignedUrl(path, 600).then(result => {
+      if (cancelled) return
+      if (result.error) setError('Không tải được tệp.')
+      else setUrl(result.data.signedUrl)
+    })
+    return () => { cancelled = true }
+  }, [path, attempt])
 
   function mediaError() {
     setUrl('')
@@ -316,11 +325,10 @@ function MessageAttachment({ path, mime }: { path: string; mime: string }) {
 
   if (url) return video
     ? <><video src={url} controls playsInline preload="metadata" className="mt-2 max-h-72 max-w-full rounded-lg" onError={mediaError} /><a href={url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm underline">Mở video</a></>
-    : <img src={url} alt={mime === 'image/gif' ? 'Ảnh GIF đính kèm' : 'Ảnh JPG đính kèm'} className="mt-2 max-h-72 max-w-full rounded-lg object-contain" onError={mediaError} />
-  return <div className="mt-1 text-sm">
-    <button type="button" disabled={loading} onClick={() => void open()} className="min-h-11 underline">{loading ? 'Đang tải…' : video ? 'Xem video' : mime === 'image/gif' ? 'Xem GIF' : 'Xem ảnh JPG'}</button>
-    {error && <p role="status">{error}</p>}
-  </div>
+    : <img src={url} loading="lazy" alt={mime === 'image/gif' ? 'Ảnh GIF đính kèm' : 'Ảnh JPG đính kèm'} className="mt-2 max-h-72 max-w-full rounded-lg object-contain" onError={mediaError} />
+  return <p role="status" className="mt-1 text-sm">
+    {error ? <>{error} <button type="button" className="min-h-11 underline" onClick={() => { setError(''); setAttempt(value => value + 1) }}>Thử lại</button></> : 'Đang tải tệp…'}
+  </p>
 }
 
 function PushSetup({ userId }: { userId: string }) {
