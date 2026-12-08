@@ -1,6 +1,7 @@
 import { IssueEvidencePicker } from './IssueEvidencePicker'
 import { mediaExtensions } from './issueMediaValidation'
 import { IssueMedia } from './IssueMedia'
+import { Modal } from '../../components/Modal'
 
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -64,6 +65,7 @@ export default function IssueManagementPage() {
   const [danhSachPhong, setDanhSachPhong] = useState<PhongItem[]>([])
   const [dangTai, setDangTai] = useState(true)
   const [loi, setLoi] = useState('')
+  const [thongBao, setThongBao] = useState('')
   const [suCoChon, setSuCoChon] = useState<SuCoItem | null>(null)
 
   const [trangThaiMoi, setTrangThaiMoi] =
@@ -209,7 +211,7 @@ export default function IssueManagementPage() {
     }
     setDangCapNhat(false)
 
-    alert('Cập nhật xử lý sự cố thành công!')
+    setThongBao('Cập nhật xử lý sự cố thành công!')
 
     const idSuCo = suCoChon.id
     await taiDanhSach()
@@ -266,7 +268,7 @@ export default function IssueManagementPage() {
       </div>
 
       {/* Thông báo lỗi */}
-      {loi && (
+        {loi && !suCoChon && (
         <div className="rounded-lg bg-red-50 text-red-700 p-3 text-sm">
           {loi}
         </div>
@@ -318,20 +320,9 @@ export default function IssueManagementPage() {
 
       {/* Chi tiết sự cố */}
       {suCoChon && (
-        <div className="bg-white border rounded-xl p-4 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Chi tiết sự cố</h2>
-
-            <button
-              onClick={() => {
-                setSuCoChon(null)
-                setLoi('')
-              }}
-              className="border rounded-lg px-3 py-1 text-sm hover:bg-gray-100"
-            >
-              Đóng
-            </button>
-          </div>
+        <Modal title="Chi tiết sự cố" busy={dangCapNhat} onClose={() => { setSuCoChon(null); setLoi('') }}>
+          <div className="space-y-4">
+          {loi && <div className="rounded-lg bg-red-50 text-red-700 p-3 text-sm">{loi}</div>}
 
           {/* Lý do báo cáo */}
           <div>
@@ -469,8 +460,11 @@ export default function IssueManagementPage() {
               </div>
             )}
           </div>
-        </div>
+           </div>
+          
+        </Modal>
       )}
+    {thongBao && <Modal title="Thành công" onClose={() => setThongBao('')}><p className="text-sm text-gray-700">{thongBao}</p><div className="mt-5 flex justify-end"><button type="button" className="rounded-lg bg-emerald-900 px-4 py-2 text-sm font-medium text-white" onClick={() => setThongBao('')}>OK</button></div></Modal>}
     </div>
   )
 }

@@ -164,7 +164,7 @@ export default function IssueReportPage() {
         onSubmit={guiBaoCao}
         className="bg-white border rounded-xl p-4 space-y-4 shadow-sm"
       >
-        <label className="block text-sm">Phòng báo sự cố<select className="mt-1 w-full rounded-lg border p-2" required value={contractId} onChange={e => setContractId(e.target.value)} disabled={dangGui}><option value="" disabled>Chọn phòng đang thuê</option>{contracts.map(c => <option key={c.id} value={c.id}>Phòng {c.phong_tro?.so_phong}</option>)}</select></label>
+        <div className="text-sm"><span>Phòng báo sự cố</span><p className="mt-1 rounded-lg border border-gray-200 bg-gray-50 p-2 font-medium">{contracts.find(c => c.id === contractId) ? `Phòng ${contracts.find(c => c.id === contractId)?.phong_tro?.so_phong}` : 'Chưa xác định được phòng đang thuê'}</p></div>
         <div>
           <label className="block text-sm font-medium mb-1">
             Tiêu đề sự cố
