@@ -226,7 +226,7 @@ function Conversation({ thread, title, userId, revision }: { thread: Thread; tit
       {visible.map(message => {
         const mine = message.nguoi_gui_id === userId
         return <article key={message.id} className={`max-w-[90%] rounded-xl px-3 py-2 sm:max-w-[75%] ${mine ? 'self-end bg-emerald-900 text-white' : 'self-start border border-emerald-100 bg-white text-gray-900'}`}>
-          <p className={`mb-1 text-xs ${mine ? 'text-emerald-100' : 'text-gray-600'}`}>{mine ? 'Bạn' : message.ten_nguoi_gui} · <time dateTime={message.tao_luc}>{dateTime.format(new Date(message.tao_luc))}</time></p>
+          <p className={`mb-1 break-words text-xs ${mine ? 'text-emerald-100' : 'text-gray-600'}`}><strong>{message.ten_nguoi_gui}</strong>{mine && ' (bạn)'} · <time dateTime={message.tao_luc}>{dateTime.format(new Date(message.tao_luc))}</time></p>
           {message.noi_dung && <p className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">{message.noi_dung}</p>}
           {message.tep_duong_dan && message.tep_loai && <MessageAttachment path={message.tep_duong_dan} mime={message.tep_loai} />}
         </article>
