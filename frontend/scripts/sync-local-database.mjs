@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 export function localUpgradeSql() {
-  const updates = ['006_quy_trinh_xu_ly_su_co.sql', '008_tin_nhan.sql', '009_tin_nhan_cung_khu.sql', '010_nguoi_o_cung.sql'].map(file => {
+  const updates = ['006_quy_trinh_xu_ly_su_co.sql', '008_tin_nhan.sql', '009_tin_nhan_cung_khu.sql', '010_nguoi_o_cung.sql', '011_thong_bao_cua_phong.sql'].map(file => {
     const version = file.slice(0, 3);
     const source = readFileSync(new URL(`../../backend/supabase/migrations/${file}`, import.meta.url), 'utf8');
     const hash = createHash('sha256').update(source).digest('hex');

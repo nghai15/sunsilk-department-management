@@ -32,6 +32,7 @@ export default function App() {
           <Route element={<RequireAuth roles={['chu_tro', 'quan_tri', 'quan_ly']} />}>
             <Route path="/khu-phong" element={<PropertiesPage />} />
             <Route path="/issue-management" element={<IssueManagementPage />} />
+            <Route path="/issue-management/:issueId" element={<IssueManagementPage />} />
           </Route>
           <Route path="/hop-dong" element={<ContractsPage />} />
           <Route path="/thong_bao" element={<NotificationsPage />} />

@@ -16,6 +16,8 @@ type Thread = {
   chua_doc: number
 }
 
+type RoomAlert = { id: string; luong_id: string; tieu_de: string; noi_dung: string; duong_dan: string | null; tao_luc: string; doc_luc: string | null }
+
 type Message = {
   id: string
   nguoi_gui_id: string
@@ -39,13 +41,24 @@ export default function MessagesPage() {
   const { user } = useAuth()
   const [params] = useSearchParams()
   const [threads, setThreads] = useState<Thread[]>([])
+  const [roomAlerts, setRoomAlerts] = useState<RoomAlert[]>([])
+  const [alertError, setAlertError] = useState('')
   const [revision, setRevision] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const [listError, setListError] = useState('')
+  const [groupExpansion, setGroupExpansion] = useState<Record<string, boolean>>({})
+  const landlord = user?.vaiTro === 'chu_tro'
+  const isGroupExpanded = (id: string) => groupExpansion[id] ?? !landlord
   const tenant = user?.vaiTro === 'nguoi_thue'
   const threadTitle = (thread: Thread) => tenant && thread.kenh === 'phong' ? `Chủ trọ · ${thread.tieu_de}` : thread.tieu_de
   const selected = threads.find(thread => thread.kenh === params.get('kenh') && thread.luong_id === params.get('luong'))
   const groups = new Map<string, Thread[]>()
+  const alertsByThread = new Map<string, RoomAlert[]>()
+  for (const alert of roomAlerts) {
+    const alerts = alertsByThread.get(alert.luong_id) ?? []
+    alerts.push(alert)
+    alertsByThread.set(alert.luong_id, alerts)
+  }
   for (const thread of threads) {
     if (!thread.khu_id) continue
     const rooms = groups.get(thread.khu_id) ?? []
@@ -82,11 +95,38 @@ export default function MessagesPage() {
     return () => { cancelled = true }
   }, [revision, user?.id])
 
+  useEffect(() => {
+    if (!landlord) return
+    let cancelled = false
+    void supabase.rpc('thong_bao_cua_phong').then(({ data, error }) => {
+      if (cancelled) return
+      if (error && error.code !== 'PGRST202') setAlertError('Không tải được thông báo của phòng.')
+      else {
+        setRoomAlerts((data ?? []) as RoomAlert[])
+        setAlertError('')
+      }
+    })
+    return () => { cancelled = true }
+  }, [landlord, revision, user?.id])
+
+  async function readRoomAlert(id: string) {
+    if (!user) return
+    const { error } = await supabase.from('thong_bao').update({ doc_luc: new Date().toISOString() })
+      .eq('id', id).eq('nguoi_nhan_id', user.id).is('doc_luc', null)
+    if (error) { setAlertError('Không đánh dấu được thông báo là đã đọc.'); return }
+    setRoomAlerts(current => current.filter(alert => alert.id !== id))
+    window.dispatchEvent(new Event(messagesReadEvent))
+  }
+
   function renderThread(thread: Thread) {
-    const label = <><span className="min-w-0 break-words">{threadTitle(thread)}</span>{thread.chua_doc > 0 && <span aria-label={`${thread.chua_doc} tin chưa đọc`} className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-950">{thread.chua_doc}</span>}</>
+    const alerts = thread.kenh === 'phong' ? alertsByThread.get(thread.luong_id) : undefined
+    const label = <><span className="min-w-0 break-words">{threadTitle(thread)}{alerts?.length ? <span className="block text-xs">{alerts[0].tieu_de}</span> : null}</span><span className="flex shrink-0 gap-1">
+      {thread.chua_doc > 0 && <span aria-label={`${thread.chua_doc} tin chưa đọc`} className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-950">{thread.chua_doc}</span>}
+      {alerts?.length ? <span aria-label={`${alerts.length} thông báo phòng chưa đọc`} className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-950">{alerts.length}</span> : null}
+    </span></>
     const active = selected && threadKey(selected) === threadKey(thread)
     const row = 'flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm'
-    return thread.kenh === 'phong' && !thread.co_the_gui
+    return !landlord && thread.kenh === 'phong' && !thread.co_the_gui
       ? <div key={threadKey(thread)} className={`${row} text-gray-500`}>{label}<small>Chưa có người thuê</small></div>
       : <Link key={threadKey(thread)} to={threadUrl(thread)} aria-current={active ? 'page' : undefined} className={`${row} ${active ? 'bg-emerald-900 font-medium text-white' : 'hover:bg-emerald-50'}`}>{label}</Link>
   }
@@ -97,27 +137,47 @@ export default function MessagesPage() {
       {user && devicePushConfigured && <PushSetup userId={user.id} />}
     </div>
     {listError && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-red-800">{listError} <button className="underline" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p>}
+    {alertError && <p role="alert" className="mb-4 text-sm text-red-800">{alertError}</p>}
     <div className="grid min-h-[24rem] overflow-hidden rounded-2xl border border-emerald-100 bg-white md:grid-cols-[17rem_minmax(0,1fr)]">
       <nav aria-label="Cuộc trò chuyện" className={`${selected ? 'hidden md:block' : ''} max-h-[70dvh] overflow-y-auto border-emerald-100 p-3 md:border-r`}>
         {!loaded && <p role="status" className="p-3 text-sm text-gray-600">Đang tải cuộc trò chuyện…</p>}
         {loaded && !listError && !threads.length && <p className="p-3 text-sm text-gray-600">Bạn chưa có cuộc trò chuyện nào.</p>}
-        {[...groups.entries()].map(([id, rooms]) => <details key={id} open className="mt-2 border-t border-emerald-100 pt-2">
-          <summary className="min-h-11 cursor-pointer rounded-lg px-3 py-3 text-sm font-semibold text-emerald-950">{rooms[0].ten_khu}</summary>
-          <div className="pl-2">
+        {landlord && groups.size > 1 && <div className="flex justify-end">
+          <button type="button" className="min-h-11 px-3 text-sm text-emerald-900 underline" onClick={() => {
+            const expand = ![...groups.keys()].some(isGroupExpanded)
+            setGroupExpansion(Object.fromEntries([...groups.keys()].map(id => [id, expand])))
+          }}>{[...groups.keys()].some(isGroupExpanded) ? 'Thu gọn tất cả khu' : 'Mở tất cả khu'}</button>
+        </div>}
+        {[...groups.entries()].map(([id, rooms]) => {
+          const alertCount = rooms.reduce((count, room) => count + (room.kenh === 'phong' ? alertsByThread.get(room.luong_id)?.length ?? 0 : 0), 0)
+          return <section key={id} aria-labelledby={`message-property-${id}`} className="mt-2 border-t border-emerald-100 pt-2">
+          <h2 id={`message-property-${id}`}>
+            <button type="button" aria-expanded={isGroupExpanded(id)} aria-controls={`message-rooms-${id}`}
+              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-emerald-950 hover:bg-emerald-50"
+              onClick={() => setGroupExpansion(current => ({ ...current, [id]: !(current[id] ?? !landlord) }))}>
+              <span aria-hidden="true">{isGroupExpanded(id) ? '▾' : '▸'}</span>
+              {rooms[0].ten_khu}
+              {alertCount > 0 && <span aria-label={`${alertCount} thông báo phòng chưa đọc`} className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-950">{alertCount}</span>}
+            </button>
+          </h2>
+          <div id={`message-rooms-${id}`} hidden={!isGroupExpanded(id)} className="pl-2">
             {rooms.filter(room => room.kenh !== 'nguoi_thue').map(renderThread)}
             {rooms.some(room => room.kenh === 'nguoi_thue') && <p className="px-3 pt-2 text-xs font-medium text-gray-600">Người thuê</p>}
             {rooms.filter(room => room.kenh === 'nguoi_thue').map(renderThread)}
           </div>
-        </details>)}
+        </section>})}
         {threads.filter(thread => !thread.khu_id).map(renderThread)}
       </nav>
-      {selected && user ? <Conversation key={threadKey(selected)} thread={selected} title={threadTitle(selected)} userId={user.id} revision={revision} />
+      {selected && user ? <Conversation key={threadKey(selected)} thread={selected} title={threadTitle(selected)} userId={user.id} revision={revision}
+        showRoomHistory={landlord && selected.kenh === 'phong'} onReadAlert={readRoomAlert} />
         : <div className="hidden place-items-center p-6 text-sm text-gray-500 md:grid">Chọn một cuộc trò chuyện để xem tin nhắn.</div>}
     </div>
   </main>
 }
 
-function Conversation({ thread, title, userId, revision }: { thread: Thread; title: string; userId: string; revision: number }) {
+function Conversation({ thread, title, userId, revision, showRoomHistory, onReadAlert }: {
+  thread: Thread; title: string; userId: string; revision: number; showRoomHistory: boolean; onReadAlert: (id: string) => Promise<void>
+}) {
   const [messages, setMessages] = useState<Message[]>([])
   const [hasOlder, setHasOlder] = useState<boolean | null>(null)
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -217,6 +277,7 @@ function Conversation({ thread, title, userId, revision }: { thread: Thread; tit
       <Link to="/tin-nhan" className="flex min-h-11 items-center text-sm text-emerald-900 underline md:hidden">← Quay lại</Link>
       <div><h2 className="font-semibold text-emerald-950">{title}</h2>{thread.ten_khu && <p className="text-xs text-gray-600">{thread.ten_khu}</p>}</div>
     </header>
+    {showRoomHistory && <RoomHistory roomThreadId={luong_id} revision={revision} onReadAlert={onReadAlert} />}
     <div ref={log} role="log" aria-label="Nội dung tin nhắn" className="flex max-h-[55dvh] min-h-52 flex-1 flex-col gap-3 overflow-y-auto bg-emerald-50/40 p-3 sm:p-5">
       {hasOlder && <button type="button" className="min-h-11 self-center text-sm text-emerald-900 underline" onClick={() => void loadOlder()} disabled={loadingOlder}>{loadingOlder ? 'Đang tải…' : 'Xem tin nhắn cũ hơn'}</button>}
       {!loaded && <p className="text-sm text-gray-600">Đang tải tin nhắn…</p>}
@@ -275,6 +336,52 @@ function Conversation({ thread, title, userId, revision }: { thread: Thread; tit
       {sendError && <p role="alert" className="text-sm text-red-800">{sendError}</p>}
     </form>}
   </section>
+}
+
+function RoomHistory({ roomThreadId, revision, onReadAlert }: {
+  roomThreadId: string; revision: number; onReadAlert: (id: string) => Promise<void>
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const [page, setPage] = useState(0)
+  const [history, setHistory] = useState<{ page: number; rows: RoomAlert[]; error: boolean }>()
+  const pageSize = 20
+
+  useEffect(() => {
+    if (!expanded) return
+    let cancelled = false
+    const start = page * pageSize
+    void supabase.rpc('thong_bao_cua_phong', { p_luong_id: roomThreadId }).range(start, start + pageSize)
+      .then(({ data, error }) => {
+        if (!cancelled) setHistory({ page, rows: (data ?? []) as RoomAlert[], error: Boolean(error) })
+      })
+    return () => { cancelled = true }
+  }, [expanded, page, revision, roomThreadId])
+
+  const current = history?.page === page ? history : undefined
+  return <details className="border-b border-amber-100 bg-amber-50 px-4" onToggle={event => setExpanded(event.currentTarget.open)}>
+    <summary className="cursor-pointer py-3 text-sm font-semibold text-amber-950">Lịch sử hoạt động của phòng</summary>
+    {expanded && <div className="max-h-64 overflow-y-auto pb-3 text-sm">
+      {!current && <p role="status">Đang tải lịch sử…</p>}
+      {current?.error && <p role="alert">Không tải được lịch sử hoạt động.</p>}
+      {current && !current.error && current.rows.length === 0 && <p>Chưa có hoạt động.</p>}
+      <ol className="ml-2 space-y-3 border-l border-amber-200 pl-4">
+        {current?.rows.slice(0, pageSize).map(alert => <li key={alert.id} className="relative">
+          <span aria-hidden="true" className={`absolute -left-[21px] top-1.5 size-2.5 rounded-full ${alert.doc_luc ? 'bg-gray-400' : 'bg-amber-500'}`} />
+          <p className="font-medium">{alert.tieu_de}{!alert.doc_luc && <span className="ml-2 text-xs text-amber-800">Mới</span>}</p>
+          <p className="whitespace-pre-wrap break-words text-gray-700">{alert.noi_dung}</p>
+          {alert.tao_luc && <time className="text-xs text-gray-500" dateTime={alert.tao_luc}>{dateTime.format(new Date(alert.tao_luc))}</time>}
+          <div className="flex flex-wrap gap-x-4">
+            {alert.duong_dan?.startsWith('/') && !alert.duong_dan.startsWith('//') && <Link className="inline-flex min-h-11 items-center text-emerald-900 underline" to={alert.duong_dan}>Xem chi tiết</Link>}
+            {!alert.doc_luc && <button type="button" className="min-h-11 text-emerald-900 underline" onClick={() => void onReadAlert(alert.id)}>Đánh dấu đã đọc</button>}
+          </div>
+        </li>)}
+      </ol>
+      <div className="flex gap-4">
+        {page > 0 && <button type="button" className="min-h-11 underline" onClick={() => setPage(value => value - 1)}>Mới hơn</button>}
+        {current && current.rows.length > pageSize && <button type="button" className="min-h-11 underline" onClick={() => setPage(value => value + 1)}>Cũ hơn</button>}
+      </div>
+    </div>}
+  </details>
 }
 
 function AttachmentPreview({ file }: { file: File }) {
