@@ -30,10 +30,10 @@ export default function App() {
             <Route path="/nhan-su" element={<StaffAccountsPage />} />
           </Route>
           <Route element={<RequireAuth roles={['chu_tro', 'quan_tri', 'quan_ly']} />}>
-            <Route path="/khu-phong" element={<PropertiesPage />} />
             <Route path="/issue-management" element={<IssueManagementPage />} />
             <Route path="/issue-management/:issueId" element={<IssueManagementPage />} />
           </Route>
+          <Route path="/khu-phong" element={<PropertiesPage />} />
           <Route path="/hop-dong" element={<ContractsPage />} />
           <Route path="/thong_bao" element={<NotificationsPage />} />
           <Route path="/tin-nhan" element={<MessagesPage />} />

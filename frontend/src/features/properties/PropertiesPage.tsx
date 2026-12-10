@@ -1,12 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../../services/supabase'
 import { useAuth } from '../auth/useAuth'
 import { Modal, inputClass, primaryClass, errorMessage } from '../../components/Modal'
+import type { Property } from './PropertyMap'
+
+const PropertyMapView = lazy(() => import('./PropertyMapView'))
 
 type Row = Record<string, string | number | null>
 type Field = { key: string; label: string; type?: string; min?: number; max?: number; optional?: boolean; initial?: string; fixed?: boolean }
-const definitions: Record<string, { title: string; table: string; search: string; fields: Field[] }> = {
+export type PropertyEntity = 'khu' | 'phong' | 'dichvu'
+const definitions: Record<PropertyEntity, { title: string; table: string; search: string; fields: Field[] }> = {
   khu: { title: 'Khu trọ', table: 'khu_tro', search: 'ten', fields: [
     { key: 'ten', label: 'Tên khu trọ' }, { key: 'dia_chi', label: 'Địa chỉ' }, { key: 'so_tang', label: 'Số tầng', type: 'number', min: 1, initial: '1' },
     { key: 'don_gia_dien', label: 'Giá điện ban đầu / kWh', type: 'number', min: 0, initial: '3500', fixed: true }, { key: 'don_gia_nuoc', label: 'Giá nước ban đầu / m³', type: 'number', min: 0, initial: '20000', fixed: true },
@@ -24,82 +28,161 @@ const definitions: Record<string, { title: string; table: string; search: string
 }
 const methods: Record<string, string> = { theo_phong: 'Theo phòng', theo_nguoi: 'Theo người', theo_don_vi: 'Theo số lượng' }
 
+
+type Editor = { entity: PropertyEntity; property?: Property; row: Row | null }
+
 export default function PropertiesPage() {
   const { user } = useAuth()
+  const isTenant = user?.vaiTro === 'nguoi_thue'
   const canWrite = user?.vaiTro === 'chu_tro' || user?.vaiTro === 'quan_tri'
-  const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') ?? 'phong'
-  const def = definitions[tab] ?? definitions.phong
-  const [rows, setRows] = useState<Row[]>([])
-  const [areas, setAreas] = useState<{ id: string; ten: string }[]>([])
-  const [search, setSearch] = useState('')
-  const [area, setArea] = useState('')
-  const [page, setPage] = useState(0)
-  const [total, setTotal] = useState(0)
+  const [, setParams] = useSearchParams()
   const [revision, setRevision] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const [editor, setEditor] = useState<Editor>()
+  const [deleting, setDeleting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [editing, setEditing] = useState<Row | null>()
-  const [deleting, setDeleting] = useState<Row>()
   const [values, setValues] = useState<Record<string, string>>({})
-  useEffect(() => {
-    let cancelled = false; setLoading(true); setError('')
-    const timer = setTimeout(async () => {
-      let query = supabase.from(def.table).select('*', { count: 'exact' }).order(def.search).order('id').range(page * 20, page * 20 + 19)
-      if (search.trim()) query = query.ilike(def.search, `%${search.trim().replace(/[%_]/g, '')}%`)
-      if (area && def.table !== 'khu_tro') query = query.eq('khu_tro_id', area)
-      const [result, list] = await Promise.all([query, supabase.from('khu_tro').select('id,ten').order('ten')])
-      if (cancelled) return
-      if (result.error || list.error) setError('Không tải được dữ liệu. Vui lòng thử lại.')
-      else { setRows(result.data ?? []); setTotal(result.count ?? 0); setAreas(list.data ?? []) }
-      setLoading(false)
-    }, 200)
-    return () => { cancelled = true; clearTimeout(timer) }
-  }, [def, search, area, page, revision])
-  function open(row: Row | null) {
-    setValues(Object.fromEntries(def.fields.map(f => [f.key, row?.[f.key]?.toString() ?? f.initial ?? (f.type === 'area' ? area || areas[0]?.id || '' : '')])))
-    if (row?.trang_thai) setValues(v => ({ ...v, trang_thai: String(row.trang_thai) }))
-    setError(''); setEditing(row)
+  const def = editor && definitions[editor.entity]
+
+  async function open(entity: PropertyEntity, property?: Property, rowId?: string) {
+    if (!canWrite || busy) return
+    setError('')
+    setMessage('')
+    const definition = definitions[entity]
+    let row: Row | null = null
+    if (rowId) {
+      setBusy(true)
+      let query = supabase.from(definition.table).select('*').eq('id', rowId)
+      if (entity !== 'khu' && property) query = query.eq('khu_tro_id', property.id)
+      const result = await query.single()
+      setBusy(false)
+      if (result.error) { setError(errorMessage(result.error)); return }
+      row = result.data as Row
+    }
+    setValues(Object.fromEntries(definition.fields.map(field => [
+      field.key, row?.[field.key]?.toString() ?? field.initial ?? (field.type === 'area' ? property?.id ?? '' : ''),
+    ])))
+    if (row?.trang_thai) setValues(current => ({ ...current, trang_thai: String(row.trang_thai) }))
+    setDeleting(false)
+    setEditor({ entity, property, row })
   }
+
+  function updateField(key: string, value: string) {
+    setValues(current => ({ ...current, [key]: value }))
+  }
+
+  function closeEditor() {
+    setEditor(undefined)
+    setDeleting(false)
+    setError('')
+  }
+
+  function refresh(message: string) {
+    closeEditor()
+    setMessage(message)
+    setRevision(value => value + 1)
+  }
+
   async function save(event: FormEvent) {
-    event.preventDefault(); if (busy) return
-    setBusy(true); setError('')
+    event.preventDefault()
+    if (!editor || !def || busy) return
+    setBusy(true)
+    setError('')
     try {
+      const { row, entity } = editor
       const body: Record<string, unknown> = {}
-      for (const f of def.fields) {
-        if (editing && f.fixed) continue
-        const v = values[f.key]?.trim() ?? ''
-        body[f.key] = f.type === 'automatic' ? v === 'true' : v === '' && f.optional ? null : f.type === 'number' ? Number(v) : v
+      for (const field of def.fields) {
+        if (row && field.fixed) continue
+        const value = values[field.key]?.trim() ?? ''
+        body[field.key] = field.type === 'automatic' ? value === 'true' : value === '' && field.optional ? null : field.type === 'number' ? Number(value) : value
       }
-      if (def.table === 'khu_tro') {
-        const bank = ['ma_bin_ngan_hang', 'so_tai_khoan', 'ten_tai_khoan'].map(k => values[k]?.trim())
+      if (entity === 'khu') {
+        const bank = ['ma_bin_ngan_hang', 'so_tai_khoan', 'ten_tai_khoan'].map(key => values[key]?.trim())
         if (values.thanh_toan_tu_dong === 'true' && !bank.every(Boolean)) throw new Error('Cần nhập đủ thông tin ngân hàng trước khi bật tự động xác nhận.')
         if (bank.some(Boolean) && (!bank.every(Boolean) || !/^\d{6}$/.test(bank[0]) || !/^\d{4,30}$/.test(bank[1]))) throw new Error('Nhập đủ mã BIN 6 số, số tài khoản và tên người nhận.')
-        if (!editing && user?.vaiTro === 'chu_tro') body.chu_tro_id = user.id
+        if (!row && user?.vaiTro === 'chu_tro') body.chu_tro_id = user.id
       }
-      if (def.table === 'phong_tro' && editing && editing.trang_thai !== 'dang_thue') body.trang_thai = values.trang_thai ?? editing.trang_thai
-      const result = editing ? await supabase.from(def.table).update(body).eq('id', editing.id).select('id').single() : await supabase.from(def.table).insert(body).select('id').single()
+      if (entity === 'phong' && row && row.trang_thai !== 'dang_thue') body.trang_thai = values.trang_thai ?? row.trang_thai
+      const result = row
+        ? await supabase.from(def.table).update(body).eq('id', row.id).select('id').single()
+        : await supabase.from(def.table).insert(body).select('id').single()
       if (result.error) throw result.error
-      setEditing(undefined); setMessage('Đã lưu thông tin.'); setRevision(n => n + 1)
-    } catch (e) { setError(errorMessage(e)) } finally { setBusy(false) }
+      if (entity === 'khu' && !row) setParams({ khu: result.data.id })
+      refresh('Đã lưu thông tin.')
+    } catch (error) {
+      setError(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
   }
+
   async function remove() {
-    if (!deleting || busy) return
-    setBusy(true); setError('')
-    const result = await supabase.from(def.table).delete().eq('id', deleting.id).select('id').single()
-    if (result.error) setError(errorMessage(result.error))
-    else { setDeleting(undefined); setMessage('Đã xóa.'); setPage(0); setRevision(n => n + 1) }
-    setBusy(false)
+    if (!editor?.row || !def || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = await supabase.from(def.table).delete().eq('id', editor.row.id).select('id').single()
+      if (result.error) throw result.error
+      if (editor.entity === 'khu') setParams({})
+      refresh('Đã xóa.')
+    } catch (error) {
+      setError(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
   }
-  return <main className="p-6"><div className="mb-6 flex flex-wrap justify-between gap-3"><div><h1 className="text-2xl font-semibold">Khu trọ & phòng</h1><p className="mt-2 text-sm text-gray-500">Quản lý phòng, thông tin nhận tiền và danh mục dịch vụ.</p></div>{canWrite && <button className={primaryClass} onClick={() => open(null)}>+ Thêm {def.title.toLowerCase()}</button>}</div>
-    <nav className="mb-6 flex gap-2">{Object.entries(definitions).map(([key, d]) => <button key={key} className={def === d ? primaryClass : 'rounded-lg border px-4 py-2 text-sm'} onClick={() => { setParams({ tab: key }); setSearch(''); setPage(0); setMessage('') }}>{d.title}</button>)}</nav>
-    <div className="mb-4 flex flex-wrap gap-4"><label className="text-sm">Tìm kiếm<input className={inputClass} value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} /></label>{def.table !== 'khu_tro' && <label className="text-sm">Khu trọ<select className={inputClass} value={area} onChange={e => { setArea(e.target.value); setPage(0) }}><option value="">Tất cả</option>{areas.map(a => <option key={a.id} value={a.id}>{a.ten}</option>)}</select></label>}</div>
-    {message && <p role="status" className="mb-4 text-emerald-800">{message}</p>}{error && editing === undefined && !deleting && <p role="alert" className="mb-4 text-red-700">{error} <button className="underline" onClick={() => setRevision(n => n + 1)}>Thử lại</button></p>}
-    <div className="overflow-x-auto rounded-xl border bg-white"><table className="w-full text-sm text-left"><thead className="bg-emerald-50"><tr>{def.fields.slice(0, 5).map(f => <th key={f.key} className="p-4 whitespace-nowrap">{f.label.replace(' ban đầu', '')}</th>)}{def.table === 'phong_tro' && <th className="p-4">Trạng thái</th>}{canWrite && <th className="p-4">Thao tác</th>}</tr></thead><tbody>{!loading && rows.map(row => <tr key={row.id} className="border-t">{def.fields.slice(0, 5).map(f => <td key={f.key} className="p-4">{f.type === 'area' ? areas.find(a => a.id === row[f.key])?.ten : f.type === 'method' ? methods[String(row[f.key])] : f.type === 'number' ? Number(row[f.key] ?? 0).toLocaleString('vi-VN') : row[f.key] || '—'}</td>)}{def.table === 'phong_tro' && <td className="p-4">{{ trong: 'Trống', dang_thue: 'Đang thuê', bao_tri: 'Bảo trì' }[String(row.trang_thai)]}</td>}{canWrite && <td className="p-4"><div className="flex gap-3"><button className="text-emerald-800 underline" onClick={() => open(row)}>Sửa</button><button className="text-red-700 underline" onClick={() => { setError(''); setDeleting(row) }}>Xóa</button></div></td>}</tr>)}</tbody></table>{loading ? <p className="p-6">Đang tải…</p> : !rows.length && <p className="p-6 text-gray-500">Chưa có dữ liệu phù hợp.</p>}</div>
-    <div className="mt-4 flex justify-end gap-4 text-sm"><button disabled={!page || loading} onClick={() => setPage(n => n - 1)}>← Trước</button><span>{total} mục · Trang {page + 1}</span><button disabled={(page + 1) * 20 >= total || loading} onClick={() => setPage(n => n + 1)}>Sau →</button></div>
-    {editing !== undefined && <Modal title={`${editing ? 'Sửa' : 'Thêm'} ${def.title.toLowerCase()}`} busy={busy} onClose={() => setEditing(undefined)}><form onSubmit={save} className="grid gap-4 sm:grid-cols-2">{def.fields.map(f => <label className="text-sm" key={f.key}>{f.label}{f.optional ? ' (tùy chọn)' : ''}{f.type === 'automatic' ? <><input className="ml-3" type="checkbox" checked={values[f.key] === 'true'} disabled={busy} onChange={e => setValues(v => ({ ...v, [f.key]: String(e.target.checked) }))} /><span className="mt-2 block text-xs text-gray-500">Chỉ bật sau khi đã kết nối SePay với đúng tài khoản nhận tiền và thử nhận giao dịch thành công.</span></> : f.type === 'area' || f.type === 'method' ? <select className={inputClass} required value={values[f.key]} disabled={busy || Boolean(editing && f.fixed)} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}>{f.type === 'area' ? <><option value="" disabled>Chọn khu</option>{areas.map(a => <option value={a.id} key={a.id}>{a.ten}</option>)}</> : Object.entries(methods).map(([k, v]) => <option value={k} key={k}>{v}</option>)}</select> : <input className={inputClass} type={f.type ?? 'text'} min={f.min} max={f.max ?? (f.type === 'number' ? 999999999 : undefined)} maxLength={f.key === 'dia_chi' || f.key === 'ghi_chu' ? 1000 : 100} required={!f.optional} disabled={busy || Boolean(editing && f.fixed)} value={values[f.key]} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))} />}</label>)}{editing && def.table === 'phong_tro' && editing.trang_thai !== 'dang_thue' && <label className="text-sm">Tình trạng phòng<select className={inputClass} value={values.trang_thai} onChange={e => setValues(v => ({ ...v, trang_thai: e.target.value }))}><option value="trong">Trống</option><option value="bao_tri">Bảo trì</option></select></label>}{editing && <p className="text-xs text-gray-500 sm:col-span-2">Đổi giá cho kỳ sau tại Hóa đơn & thanh toán → Đơn giá.</p>}{error && <p role="alert" className="text-red-700 sm:col-span-2">{error}</p>}<button className={`${primaryClass} sm:col-span-2`} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu thông tin'}</button></form></Modal>}
-    {deleting && <Modal title="Xác nhận xóa" busy={busy} onClose={() => setDeleting(undefined)}><p>Xóa {def.title.toLowerCase()} <strong>{deleting[def.search]}</strong>? Dữ liệu đang có hợp đồng hoặc lịch sử liên quan sẽ không xóa được.</p>{error && <p role="alert" className="mt-3 text-red-700">{error}</p>}<button disabled={busy} className="mt-5 rounded-lg bg-red-700 px-4 py-2 text-white" onClick={() => void remove()}>Xóa</button></Modal>}
+
+  return <main className="p-6">
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <h1 className="text-2xl font-semibold">{isTenant ? 'Khu trọ' : 'Khu trọ & phòng'}</h1>
+      {canWrite && <button type="button" className={primaryClass} disabled={busy} onClick={() => void open('khu')}>Thêm khu trọ</button>}
+    </div>
+    {message && <p role="status" className="mb-4 text-emerald-800">{message}</p>}
+    {error && !editor && <p role="alert" className="mb-4 text-red-700">{error}</p>}
+    <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}>
+      <PropertyMapView key={user?.id} isTenant={isTenant} canWrite={canWrite} revision={revision} onManage={open} managing={busy} />
+    </Suspense>
+
+    {editor && def && <Modal title={deleting ? 'Xác nhận xóa' : `${editor.row ? 'Sửa' : 'Thêm'} ${def.title.toLowerCase()}`}
+      busy={busy} onClose={closeEditor}>
+      {deleting ? <>
+        <p>Xóa {def.title.toLowerCase()} <strong>{editor.row?.[def.search]}</strong>? Dữ liệu đang có hợp đồng hoặc lịch sử liên quan sẽ không xóa được.</p>
+        <div className="mt-4 flex gap-3">
+          <button type="button" disabled={busy} className="rounded-lg bg-red-700 px-4 py-2 text-white" onClick={() => void remove()}>Xóa</button>
+          <button type="button" disabled={busy} className="underline" onClick={() => { setDeleting(false); setError('') }}>Quay lại</button>
+        </div>
+      </> : <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+        {def.fields.map(field => {
+          if (field.type === 'area') return <p key={field.key} className="text-sm">Khu trọ <strong className="block">{editor.property?.ten}</strong></p>
+          const disabled = busy || Boolean(editor.row && field.fixed)
+          return <label className="text-sm" key={field.key}>
+            {field.label}{field.optional ? ' (tùy chọn)' : ''}
+            {field.type === 'automatic' ? <>
+              <input className="ml-3" type="checkbox" checked={values[field.key] === 'true'} disabled={busy}
+                onChange={event => updateField(field.key, String(event.target.checked))} />
+              <span className="mt-2 block text-xs text-gray-600">Chỉ bật sau khi đã thử nhận giao dịch qua SePay.</span>
+            </> : field.type === 'method' ? <select className={inputClass} required value={values[field.key]} disabled={disabled}
+              onChange={event => updateField(field.key, event.target.value)}>
+              {Object.entries(methods).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            </select> : <input className={inputClass} type={field.type ?? 'text'} min={field.min}
+              max={field.max ?? (field.type === 'number' ? 999999999 : undefined)}
+              maxLength={field.key === 'dia_chi' || field.key === 'ghi_chu' ? 1000 : 100} required={!field.optional}
+              disabled={disabled} value={values[field.key]} onChange={event => updateField(field.key, event.target.value)} />}
+          </label>
+        })}
+        {editor.row && editor.entity === 'phong' && editor.row.trang_thai !== 'dang_thue' && <label className="text-sm">Tình trạng phòng
+          <select className={inputClass} value={values.trang_thai} disabled={busy} onChange={event => updateField('trang_thai', event.target.value)}>
+            <option value="trong">Trống</option><option value="bao_tri">Bảo trì</option>
+          </select>
+        </label>}
+        {editor.row && <p className="text-xs text-gray-600 sm:col-span-2">Đổi giá cho kỳ sau tại Hóa đơn & thanh toán → Đơn giá.</p>}
+        <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+          <button className={primaryClass} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu thông tin'}</button>
+          {editor.row && <button type="button" disabled={busy} className="text-sm text-red-700 underline" onClick={() => { setError(''); setDeleting(true) }}>Xóa {def.title.toLowerCase()}</button>}
+        </div>
+      </form>}
+      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+    </Modal>}
   </main>
 }

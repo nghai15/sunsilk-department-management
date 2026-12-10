@@ -127,7 +127,7 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   const staff = user?.vaiTro !== 'nguoi_thue'
   const admin = user?.vaiTro === 'chu_tro' || user?.vaiTro === 'quan_tri'
   const linkGroups = [
-    { id: 'operations', links: [['/', 'Tổng quan'], ...(staff ? [['/khu-phong', 'Khu & phòng']] : []), ['/hop-dong', 'Hợp đồng'], ['/billing', 'Hóa đơn & thanh toán'], ...(admin ? [['/nguoi-thue', 'Người thuê']] : []), [staff ? '/issue-management' : '/issues', 'Sự cố']] },
+    { id: 'operations', links: [['/', 'Tổng quan'], ['/khu-phong', staff ? 'Khu & phòng' : 'Khu trọ'], ['/hop-dong', 'Hợp đồng'], ['/billing', 'Hóa đơn & thanh toán'], ...(admin ? [['/nguoi-thue', 'Người thuê']] : []), [staff ? '/issue-management' : '/issues', 'Sự cố']] },
     ...(admin ? [{ id: 'staff', links: [['/nhan-su', 'Nhân sự']] }] : []),
     { id: 'account', links: [['/tin-nhan', 'Tin nhắn'], ['/tai-khoan', 'Tài khoản']] },
   ]
