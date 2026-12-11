@@ -17,7 +17,7 @@ export function createPasswordRecovery(client: SupabaseClient) {
         if (error.status === 429) throw new Error('Bạn gửi mã quá nhiều lần. Vui lòng chờ rồi thử lại.')
         // Không tiết lộ số điện thoại có tài khoản hay chưa.
         if (error.code === 'otp_disabled' || error.code === 'user_not_found' || error.code === 'signup_disabled') return
-        throw new Error('Chưa gửi được SMS. Vui lòng thử lại sau.')
+        throw new Error('Chưa gửi được mã. Nếu tài khoản chưa có email, hãy nhờ chủ trọ đặt lại mật khẩu.')
       }
     },
     async verify(phone: string, token: string) {

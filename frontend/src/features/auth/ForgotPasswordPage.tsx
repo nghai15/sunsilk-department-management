@@ -61,7 +61,7 @@ export default function ForgotPasswordPage() {
       if (!mounted.current) return
       setSentPhone(normalized); setOtp(''); setAttempts(0)
       setRetryAt(Date.now() + 60000); setNow(Date.now()); setStep('otp')
-      setMessage('Nếu số điện thoại đã đăng ký, bạn sẽ nhận được mã xác minh qua SMS.')
+      setMessage('Nếu số điện thoại đã đăng ký, bạn sẽ nhận được mã xác minh qua email.Hãy kiểm tra cả hộp thư rác.')
     })
   }
   function submit(event: FormEvent) {
@@ -86,7 +86,7 @@ export default function ForgotPasswordPage() {
   return <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4"><section className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
     <p className="mb-3 text-xs font-semibold tracking-widest text-emerald-800">KHÔI PHỤC TÀI KHOẢN</p>
     <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold outline-none">{step === 'phone' ? 'Quên mật khẩu?' : step === 'otp' ? 'Xác minh số điện thoại' : step === 'password' ? 'Đặt mật khẩu mới' : 'Đã đổi mật khẩu'}</h1>
-    <p className="mt-3 text-sm text-gray-600">{step === 'phone' ? 'Nhập số điện thoại người thuê đã đăng ký để nhận mã OTP qua SMS.' : step === 'otp' ? `Nhập mã 6 số gửi đến số kết thúc bằng ${sentPhone.slice(-4)}.` : step === 'password' ? 'Tạo mật khẩu mới để đăng nhập lại tài khoản của bạn.' : 'Bạn có thể đăng nhập bằng số điện thoại và mật khẩu mới.'}</p>
+    <p className="mt-3 text-sm text-gray-600">{step === 'phone' ? 'Nhập số điện thoại người thuê đã đăng ký để nhận mã OTP qua email của tài khoản.' : step === 'otp' ? `Nhập mã 6 số gửi đến email của tài khoản có số kết thúc bằng ${sentPhone.slice(-4)}.` : step === 'password' ? 'Tạo mật khẩu mới để đăng nhập lại tài khoản của bạn.' : 'Bạn có thể đăng nhập bằng số điện thoại và mật khẩu mới.'}</p>
     {!online && <p role="alert" className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Cần kết nối mạng để khôi phục mật khẩu.</p>}
     {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {message && <p role="status" className="mt-4 text-sm text-emerald-800">{message}</p>}
