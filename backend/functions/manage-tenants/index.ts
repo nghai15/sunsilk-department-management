@@ -1,4 +1,5 @@
-import { adminClient } from "../_shared/supabase.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { adminClient, SUPABASE_URL } from "../_shared/supabase.ts";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -7,6 +8,10 @@ const headers = {
   "Content-Type": "application/json",
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
+function tempPassword() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), b => chars[b % chars.length]).join("");
+}
 
 export async function handleRequest(req: Request, staff = false): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers });
@@ -23,7 +28,7 @@ export async function handleRequest(req: Request, staff = false): Promise<Respon
   }
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Dữ liệu không hợp lệ." }, 400); }
-  if (!body || !["create", "update", "delete"].includes(String(body.action))) return json({ error: "Thao tác không hợp lệ." }, 400);
+  if (!body || !["create", "update", "delete","reset_password"].includes(String(body.action))) return json({ error: "Thao tác không hợp lệ." }, 400);
   const id = typeof body.id === "string" ? body.id : "";
   const allowedRoles = staff ? (actor.vai_tro === 'chu_tro' ? ['quan_tri', 'quan_ly'] : ['quan_ly']) : ['nguoi_thue'];
   const desiredRole = staff ? String(body.role ?? 'quan_ly') : 'nguoi_thue';
@@ -32,6 +37,20 @@ export async function handleRequest(req: Request, staff = false): Promise<Respon
     if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Người thuê không hợp lệ." }, 400);
     const { data: target, error } = await admin.from("nguoi_dung").select("vai_tro").eq("id", id).single();
     if (error || !allowedRoles.includes(target?.vai_tro) || id === auth.user.id) return json({ error: "Không tìm thấy tài khoản có thể quản lý." }, 404);
+  }
+    if (body.action === "reset_password") {
+    if (staff) return json({ error: "Thao tác không hợp lệ." }, 400);
+    const actorPassword = typeof body.actorPassword === "string" ? body.actorPassword : "";
+    if (!actorPassword || !auth.user.phone) return json({ error: "Nhập mật khẩu của bạn để xác nhận." }, 400);
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    if (!anonKey) return json({ error: "Máy chủ chưa cấu hình xác thực." }, 503);
+    const verifier = createClient(SUPABASE_URL, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const check = await verifier.auth.signInWithPassword({ phone: `+${auth.user.phone.replace(/^\+/, "")}`, password: actorPassword });
+    if (check.error) return json({ error: "Mật khẩu của bạn không đúng." }, 403);
+    const password = tempPassword();
+    const { error: resetError } = await admin.auth.admin.updateUserById(id, { password });
+    if (resetError) return json({ error: "Không đặt lại được mật khẩu. Vui lòng thử lại." }, 500);
+    return json({ password });
   }
   if (body.action === "delete") {
     const { error } = await admin.auth.admin.deleteUser(id);
@@ -47,6 +66,10 @@ export async function handleRequest(req: Request, staff = false): Promise<Respon
   if (!name || name.length > 100 || !/^84[35789]\d{8}$/.test(phone) || (cccd && !/^\d{12}$/.test(cccd))) {
     return json({ error: "Nhập họ tên, số di động Việt Nam hợp lệ và CCCD 12 số (nếu có)." }, 400);
   }
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    return json({ error: "Email không hợp lệ." }, 400);
+  }
   const metadata = { ho_ten: name, cccd };
   if (body.action === "create") {
     if (typeof body.password !== "string" || body.password.length < 8 || body.password.length > 72) return json({ error: "Mật khẩu cần từ 8 đến 72 ký tự." }, 400);
@@ -58,7 +81,7 @@ export async function handleRequest(req: Request, staff = false): Promise<Respon
     }
     return json({ id: data.user.id }, 201);
   }
-  const { error } = await admin.auth.admin.updateUserById(id, { phone, phone_confirm: true, user_metadata: metadata });
+    const { error } = await admin.auth.admin.updateUserById(id, { phone, phone_confirm: true, ...(email ? { email, email_confirm: true } : {}), user_metadata: metadata });
   if (error) return json({ error: "Không lưu được thông tin. Số điện thoại có thể đã được sử dụng." }, 409);
   if (staff) {
     const assigned = await admin.from('nguoi_dung').update({ vai_tro: desiredRole }).eq('id', id);

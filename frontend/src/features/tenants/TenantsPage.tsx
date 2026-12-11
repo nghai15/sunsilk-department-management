@@ -2,6 +2,7 @@ import PasswordInput from '../../components/PasswordInput'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../services/supabase'
+import { ResetPasswordDialog } from './ResetPasswordDialog'
 
 interface Tenant { id: string; ho_ten: string; so_dien_thoai: string; cccd: string | null; dang_hoat_dong: boolean }
 const inputClass = 'mt-1 w-full rounded-lg border border-gray-300 px-3 py-2'
@@ -56,6 +57,7 @@ function TenantDialog({ action, onClose, onSaved }: { action: Action; onClose: (
   const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [resetting, setResetting] = useState(false)
   useEffect(() => { const element = dialog.current; element?.showModal(); return () => element?.close() }, [])
   async function save(event: React.FormEvent) {
     event.preventDefault()
@@ -84,12 +86,13 @@ function TenantDialog({ action, onClose, onSaved }: { action: Action; onClose: (
         <label className="block text-sm">Họ tên<input autoFocus className={inputClass} required maxLength={100} value={name} onChange={e => setName(e.target.value)} disabled={busy} autoComplete="off" /></label>
         <label className="block text-sm">Số điện thoại đăng nhập<input className={inputClass} type="tel" required maxLength={20} value={phone} onChange={e => setPhone(e.target.value)} disabled={busy} placeholder="0901234567" autoComplete="off" /></label>
         <label className="block text-sm">Số căn cước<input className={inputClass} required inputMode="numeric" pattern="[0-9]{12}" minLength={12} maxLength={12} title="Nhập số căn cước gồm đúng 12 chữ số" value={cccd} onChange={e => setCccd(e.target.value)} disabled={busy} autoComplete="off" /></label>
+        {action.kind === 'update' && <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 p-3 text-sm"><div><p className="font-medium">Mật khẩu</p><p className="mt-1 tracking-widest text-gray-500">••••••••</p></div><button type="button" disabled={busy} className="underline" onClick={() => setResetting(true)}>Đặt lại mật khẩu</button></div>}
         {action.kind === 'create' && <label className="block text-sm">Mật khẩu đăng nhập<PasswordInput className={inputClass} required minLength={8} maxLength={72} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} autoComplete="new-password" /><span className="mt-1 block text-xs text-gray-500">Mật khẩu từ 8–72 ký tự. Nên kết hợp chữ và số, tránh dùng số điện thoại hoặc ngày sinh. Cung cấp mật khẩu này cho người thuê.</span></label>}
         {action.kind === 'create' && <label className="block text-sm">Xác nhận mật khẩu<PasswordInput className={inputClass} required minLength={8} maxLength={72} value={confirmation} onChange={e => setConfirmation(e.target.value)} disabled={busy} autoComplete="new-password" /></label>}
       </>}
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <div className="flex justify-end gap-3 pt-2"><button autoFocus={action.kind === 'delete'} type="button" disabled={busy} className="rounded-lg border px-4 py-2 text-sm" onClick={onClose}>Hủy</button><button type="submit" disabled={busy} className={action.kind === 'delete' ? 'rounded-lg bg-red-700 px-4 py-2 text-sm text-white disabled:opacity-50' : primary}>{busy ? 'Đang xử lý…' : action.kind === 'delete' ? 'Xóa người thuê' : action.kind === 'create' ? 'Thêm người thuê' : 'Lưu thay đổi'}</button></div>
     </form>
+    {resetting && tenant && <ResetPasswordDialog tenant={tenant} onClose={() => setResetting(false)} />}
   </dialog>
 }
-

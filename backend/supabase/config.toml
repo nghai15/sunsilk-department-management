@@ -53,3 +53,8 @@ entrypoint = "../functions/manage-staff/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "../functions/sepay-webhook/index.ts"
+
+[functions.send-sms-hook]
+enabled = true
+verify_jwt = false
+entrypoint = "../functions/send-sms-hook/index.ts"
