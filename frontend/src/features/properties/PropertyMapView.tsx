@@ -166,11 +166,11 @@ export default function PropertyMapView({ isTenant, canWrite, revision, onManage
     {!propertiesReady && <p role="status" className="mb-3 text-sm">Đang tải khu trọ…</p>}
     {propertyError && <p role="alert" className="mb-3 text-sm text-red-800">{propertyError}</p>}
     {propertiesReady && !propertyError && properties.length === 0 && <p className="mb-3 text-sm text-gray-600">Chưa có khu trọ.</p>}
-    <div className={`overflow-hidden rounded-2xl border border-emerald-100 bg-white ${selected ? 'lg:grid lg:grid-cols-2' : ''}`}>
-      <div className={selected ? 'h-[42vh] min-h-60 lg:h-[68vh]' : 'h-[68vh] min-h-60'}>
+    <div className={`overflow-hidden rounded-2xl border border-emerald-100 bg-white ${selected ? 'flex flex-col lg:grid lg:grid-cols-[6fr_4fr]' : ''}`}>
+        <div className={selected ? 'order-2 h-[42vh] min-h-60 lg:h-[68vh]' : 'h-[68vh] min-h-60'}>
         <PropertyMap properties={properties} selectedId={selected?.id} draft={draft} onSelect={select} onPlace={edit && !saving ? placePin : undefined} />
       </div>
-      {selected && <aside aria-label={`Thông tin khu trọ · ${selected.ten}`} className="min-w-0 border-t border-emerald-100 bg-white p-4 sm:p-5 lg:max-h-[max(68vh,15rem)] lg:overflow-y-auto lg:border-l lg:border-t-0">
+      {selected && <aside aria-label={`Thông tin khu trọ · ${selected.ten}`} className="order-1 min-w-0 border-b border-emerald-100 bg-white p-4 sm:p-5 lg:max-h-[max(68vh,15rem)] lg:overflow-y-auto lg:border-b-0 lg:border-r">
         <header className="mb-4">
           <h2 className="text-lg font-semibold text-emerald-950">{selected.ten}</h2>
           <p className="mt-1 break-words text-sm leading-relaxed text-gray-600">{selected.dia_chi}</p>

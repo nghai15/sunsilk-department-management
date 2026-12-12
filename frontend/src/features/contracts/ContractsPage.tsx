@@ -59,14 +59,20 @@ function StaffContractsPage() {
   }, [status, page, revision])
   async function openCreate() {
     setBusy(true); setError('')
-    const [r, t, s] = await Promise.all([
+    const [r, t, s, active] = await Promise.all([
       supabase.from('phong_tro').select('id,so_phong,khu_tro_id,gia_thue_co_ban,tien_coc,so_nguoi_toi_da,khu_tro(ten)').eq('trang_thai', 'trong').order('so_phong'),
       supabase.from('nguoi_dung').select('id,ho_ten,so_dien_thoai').eq('vai_tro', 'nguoi_thue').eq('dang_hoat_dong', true).order('ho_ten'),
       supabase.from('phi_dich_vu').select('id,khu_tro_id,ten,so_tien,cach_tinh').eq('dang_hoat_dong', true),
+            supabase.from('hop_dong').select('nguoi_thue_id,nguoi_o_cung(nguoi_dung_id)').eq('trang_thai', 'hieu_luc'),
     ])
     setBusy(false)
-    if (r.error || t.error || s.error) { setError('Không tải được thông tin tạo hợp đồng.'); return }
-    setRooms(r.data as unknown as Room[]); setTenants(t.data); setServices(s.data); setRoomId(''); setSelectedServices({}); setCreating(true)
+    if (r.error || t.error || s.error || active.error) { setError('Không tải được thông tin tạo hợp đồng.'); return }
+    const busyIds = new Set<string>()
+    for (const c of active.data as unknown as { nguoi_thue_id: string; nguoi_o_cung: { nguoi_dung_id: string }[] }[]) {
+      busyIds.add(c.nguoi_thue_id)
+      for (const p of c.nguoi_o_cung ?? []) busyIds.add(p.nguoi_dung_id)
+    }
+        setRooms(r.data as unknown as Room[]); setTenants(t.data.filter(x => !busyIds.has(x.id))); setServices(s.data); setRoomId(''); setSelectedServices({}); setCreating(true)
     setOccupantCount(1); setPrimaryTenant(''); setAdditionalTenants([])
   }
   async function create(event: FormEvent<HTMLFormElement>) {
