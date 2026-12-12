@@ -11,6 +11,7 @@ export interface NguoiDung {
   soDienThoai: string;
   hoTen: string;
   cccd?: string;
+  email?: string;
   vaiTro: VaiTro;
   anhDaiDien?: string;
   dangHoatDong: boolean;

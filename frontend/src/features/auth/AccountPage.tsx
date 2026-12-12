@@ -6,6 +6,7 @@ import { useAuth } from './useAuth'
 import { normalizePhone } from '../../utils/phone'
 import '../dashboard/dashboard.css'
 import './account.css'
+import { ChangeEmailDialog, ForgotPasswordDialog } from './AccountDialogs'
 
 const NHAN_VAI_TRO = {
   quan_tri: 'Quản trị hệ thống',
@@ -21,6 +22,7 @@ export default function AccountPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [dialog, setDialog] = useState<'email' | 'password' | null>(null)
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -70,6 +72,7 @@ export default function AccountPage() {
         <span className="dash-badge">{user ? NHAN_VAI_TRO[user.vaiTro] : ''}</span>
         <dl className="acc-meta">
           <div><dt>Đăng nhập bằng</dt><dd>{user?.soDienThoai}</dd></div>
+          <div><dt>Email</dt><dd>{user?.email ?? 'Chưa có'}</dd></div>
           <div><dt>Vai trò</dt><dd>{user ? NHAN_VAI_TRO[user.vaiTro] : ''}</dd></div>
         </dl>
       </aside>
@@ -90,6 +93,11 @@ export default function AccountPage() {
           </form>
         )}
 
+        <section className="dash-panel acc-form">
+          <div className="dash-panel-heading"><div><h2>Email</h2></div></div>
+          <p className="acc-field">{user?.email ?? 'Chưa có email'}</p>
+          <div className="acc-actions"><button type="button" className="dash-button primary" onClick={() => setDialog('email')}>{user?.email ? 'Đổi email' : 'Thêm email'}</button></div>
+        </section>
         <form onSubmit={change} className="dash-panel acc-form">
           <div className="dash-panel-heading"><div><h2>Đổi mật khẩu</h2><p>Dùng mật khẩu riêng, không trùng với tài khoản khác.</p></div></div>
           <label className="acc-field">Mật khẩu hiện tại
@@ -102,11 +110,15 @@ export default function AccountPage() {
           <label className="acc-field">Xác nhận mật khẩu mới
             <PasswordInput required minLength={8} maxLength={72} className="acc-input" name="confirmation" autoComplete="new-password" disabled={busy} />
           </label>
+          <div><button type="button" className="dash-button" disabled={busy} onClick={() => setDialog('password')}>Quên mật khẩu hiện tại? Dùng mã OTP qua email</button></div>
           {error && <p role="alert" className="acc-alert err">{error}</p>}
           {message && <p role="status" className="acc-alert ok">{message}</p>}
           <div className="acc-actions"><button type="submit" disabled={busy} className="dash-button primary">{busy ? 'Đang lưu…' : 'Đổi mật khẩu'}</button></div>
         </form>
       </div>
     </div>
+
+    {dialog === 'email' && <ChangeEmailDialog onClose={() => setDialog(null)} />}
+    {dialog === 'password' && <ForgotPasswordDialog onClose={() => setDialog(null)} />}
   </main>
 }

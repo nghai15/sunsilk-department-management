@@ -117,7 +117,7 @@ export function ProfileSummary({ roleLabel, onLogout }: { roleLabel: string; onL
         <div><h3 className="text-xl font-semibold text-emerald-950">{user.hoTen}</h3><p className="mt-1 text-sm text-gray-500">{roleLabel}</p></div>
       </div>
       <dl className="mt-6 grid gap-5 sm:grid-cols-2">
-        {[['Họ và tên', user.hoTen], ['Số điện thoại', user.soDienThoai || 'Chưa cập nhật'], ['Ngày đóng tiền', payment], ['Ngày hết hạn hợp đồng', expiry]].map(([label, value]) => <div key={label}><dt className="text-sm text-gray-500">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}
+        {[['Họ và tên', user.hoTen], ['Số điện thoại', user.soDienThoai || 'Chưa cập nhật'], ['Email', user.email || 'Chưa cập nhật'], ['Ngày đóng tiền', payment], ['Ngày hết hạn hợp đồng', expiry]].map(([label, value]) => <div key={label}><dt className="text-sm text-gray-500">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}
       </dl>
       {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}<button type="button" className="ml-2 underline" onClick={() => setRevision(n => n + 1)}>Thử lại</button></p>}
       <div className="mt-6 border-t border-gray-100 pt-5">

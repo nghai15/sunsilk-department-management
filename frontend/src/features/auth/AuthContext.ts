@@ -10,6 +10,7 @@ export interface AuthContextValue {
   signOut: () => Promise<void>
   updateProfileName: (name: string) => Promise<void>
   updateProfilePhoto: (path: string) => Promise<void>
+  updateProfileEmail: (email: string) => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

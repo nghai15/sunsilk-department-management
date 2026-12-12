@@ -58,3 +58,8 @@ entrypoint = "../functions/sepay-webhook/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "../functions/send-sms-hook/index.ts"
+
+[functions.account-otp]
+enabled = true
+verify_jwt = false
+entrypoint = "../functions/account-otp/index.ts"

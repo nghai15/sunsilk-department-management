@@ -1,12 +1,14 @@
-UPDATE storage.buckets SET allowed_mime_types = ARRAY['image/jpeg','image/png','image/webp','application/pdf'] WHERE id = 'hop-dong-goc';
-CREATE OR REPLACE FUNCTION public.kiem_tra_anh_hop_dong() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE p text;
-BEGIN
- IF cardinality(NEW.anh_hop_dong)>10 THEN RAISE EXCEPTION 'Tối đa 10 file hợp đồng'; END IF;
- IF TG_OP='INSERT' OR NEW.anh_hop_dong IS DISTINCT FROM OLD.anh_hop_dong THEN
-  FOREACH p IN ARRAY NEW.anh_hop_dong LOOP
-   IF p IS NULL OR split_part(p,'/',1)<>NEW.id::text OR p !~* '\.(jpg|jpeg|png|webp|pdf)$' OR NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='hop-dong-goc' AND name=p) THEN RAISE EXCEPTION 'File hợp đồng không hợp lệ'; END IF;
-  END LOOP;
- END IF;
- RETURN NEW;
-END $$;
+CREATE TABLE IF NOT EXISTS ma_otp_email (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nguoi_dung_id uuid NOT NULL,
+  muc_dich text NOT NULL CHECK (muc_dich IN ('doi_email','doi_mat_khau')),
+  email text NOT NULL,
+  ma_bam text NOT NULL,
+  het_han timestamptz NOT NULL,
+  so_lan_thu int NOT NULL DEFAULT 0,
+  da_dung boolean NOT NULL DEFAULT false,
+  tao_luc timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_ma_otp_email_nguoi_dung ON ma_otp_email (nguoi_dung_id, tao_luc DESC);
+ALTER TABLE ma_otp_email ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON ma_otp_email FROM PUBLIC, anon, authenticated;

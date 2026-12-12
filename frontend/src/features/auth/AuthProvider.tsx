@@ -10,6 +10,7 @@ interface HangNguoiDung {
   so_dien_thoai: string
   ho_ten: string
   cccd: string | null
+  email: string | null
   vai_tro: VaiTro
   anh_dai_dien: string | null
   dang_hoat_dong: boolean
@@ -22,6 +23,7 @@ function toNguoiDung(r: HangNguoiDung): NguoiDung {
     soDienThoai: r.so_dien_thoai,
     hoTen: r.ho_ten,
     cccd: r.cccd ?? undefined,
+    email: r.email ?? undefined,
     vaiTro: r.vai_tro,
     anhDaiDien: r.anh_dai_dien ?? undefined,
     dangHoatDong: r.dang_hoat_dong,
@@ -110,6 +112,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(current => current?.id === user.id ? { ...current, anhDaiDien: data.anh_dai_dien ?? undefined } : current)
   }
 
+  const updateProfileEmail = (email: string) => {
+    setUser(current => current ? { ...current, email } : current)
+  }
+  
   const signOut = async () => {
     if ('serviceWorker' in navigator) {
       const registration = await navigator.serviceWorker.getRegistration()
@@ -126,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, error, signIn, signOut, updateProfileName, updateProfilePhoto }}>
+    <AuthContext.Provider value={{ user, loading, error, signIn, signOut, updateProfileName, updateProfilePhoto, updateProfileEmail }}>
       {children}
     </AuthContext.Provider>
   )
