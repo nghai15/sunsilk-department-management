@@ -1,7 +1,7 @@
 -- Seed data: dữ liệu mẫu phục vụ phát triển & test (CHỈ dùng môi trường dev/local)
 -- Chạy sau khi đã apply toàn bộ migrations. Tài khoản mẫu, mật khẩu chung: 123456
---   Chủ trọ  : 0901234567     Quản lý : 0911111111
---   Người thuê: 0987654321 (P101), 0976543210 (P201)
+  --   Chủ trọ  : 0901234567     Quản lý : 0911111111
+  --   Người thuê: 0987654321 (P101), 0976543210 (P201)
 -- Lưu ý: Auth lưu SĐT dạng 84xxxxxxxxx; client đăng nhập bằng +84... hoặc 84...
 
 BEGIN;
