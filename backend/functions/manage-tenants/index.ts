@@ -73,8 +73,8 @@ export async function handleRequest(req: Request, staff = false): Promise<Respon
   const metadata = { ho_ten: name, cccd };
   if (body.action === "create") {
     if (typeof body.password !== "string" || body.password.length < 8 || body.password.length > 72) return json({ error: "Mật khẩu cần từ 8 đến 72 ký tự." }, 400);
-    const { data, error } = await admin.auth.admin.createUser({ phone, password: body.password, phone_confirm: true, user_metadata: metadata });
-    if (error) return json({ error: error.code === "phone_exists" || error.status === 422 ? "Số điện thoại đã được sử dụng hoặc thông tin chưa hợp lệ." : "Không tạo được người thuê. Kiểm tra số điện thoại và thử lại." }, 409);
+        const { data, error } = await admin.auth.admin.createUser({ phone, password: body.password, phone_confirm: true, ...(email ? { email, email_confirm: true } : {}), user_metadata: metadata });
+    if (error) return json({ error: error.code === "phone_exists" || error.code === "email_exists" || error.status === 422 ? "Số điện thoại hoặc email đã được sử dụng, hoặc thông tin chưa hợp lệ." : "Không tạo được người thuê. Kiểm tra số điện thoại, email và thử lại." }, 409);
     if (staff) {
       const assigned = await admin.from('nguoi_dung').update({ vai_tro: desiredRole }).eq('id', data.user.id);
       if (assigned.error) { await admin.auth.admin.deleteUser(data.user.id); return json({ error: 'Không cấp được vai trò nhân sự.' }, 500); }
