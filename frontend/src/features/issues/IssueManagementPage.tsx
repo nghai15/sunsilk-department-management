@@ -91,6 +91,9 @@ export default function IssueManagementPage() {
 
   // HIỂN THỊ POPUP LỖI
   function hienThiLoi(message: string) {
+    // Không mở popup nếu nhận thông báo rỗng
+    if (!message.trim()) return
+
     setLoi(message)
     setThongBao({
       loai: 'error',
@@ -704,7 +707,6 @@ export default function IssueManagementPage() {
                     disabled={dangCapNhat}
                     onChange={setProofFiles}
                     onChecking={setCheckingProof}
-                    onError={message => hienThiLoi(message)}
                   />
 
                   {/* NÚT LƯU */}
