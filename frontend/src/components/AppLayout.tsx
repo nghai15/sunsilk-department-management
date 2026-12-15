@@ -44,32 +44,45 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   const location = useLocation()
   const { pathname } = location
   const [unread, setUnread] = useState<{ userId: string; count: number } | null>(null)
+  const [roomUnread, setRoomUnread] = useState<{ userId: string; count: number } | null>(null)
   const [noticePopup, setNoticePopup] = useState(0)
-  const hasUnreadNotifications = unread?.userId === user?.id && (unread?.count ?? 0) > 0
+  const [roomPopup, setRoomPopup] = useState(0)
+  const hasUnreadNotifications = (unread?.userId === user?.id && (unread?.count ?? 0) > 0)
+    || (roomUnread?.userId === user?.id && (roomUnread?.count ?? 0) > 0)
   useEffect(() => {
     if (!user?.id) return
+    const { id: userId } = user
     let cancelled = false
     let live = false
     let tick = 0
     let request = 0
     const loadUnread = async () => {
       const currentRequest = ++request
-      const { data, error } = await supabase.rpc('so_tin_nhan_chua_doc')
+      const [messages, rooms] = await Promise.all([
+        supabase.rpc('so_tin_nhan_chua_doc'),
+        user.vaiTro === 'chu_tro'
+          ? supabase.rpc('thong_bao_cua_phong', {}, { count: 'exact', head: true })
+          : null,
+      ])
       if (cancelled || currentRequest !== request) return
-      if (error || data === null) {
-        setUnread(null)
-        setNoticePopup(0)
-        return
+      function announce(count: number, topic: string, setPopup: typeof setNoticePopup) {
+        const key = `sunsilk-bao-${topic}:${userId}`
+        let announced = 0
+        try { announced = Number(sessionStorage.getItem(key)) || 0 } catch { /* không dùng được bộ nhớ phiên */ }
+        if (count > announced) setPopup(count)
+        else setPopup(current => Math.min(current, count))
+        if (count !== announced) {
+          try { sessionStorage.setItem(key, String(count)) } catch { /* bỏ qua */ }
+        }
       }
-      const count = Number(data)
-      setUnread({ userId: user.id, count })
-      const key = `sunsilk-bao-tin-nhan:${user.id}`
-      let announced = 0
-      try { announced = Number(sessionStorage.getItem(key)) || 0 } catch { /* không dùng được bộ nhớ phiên */ }
-      if (count > announced) setNoticePopup(count)
-      else setNoticePopup(current => Math.min(current, count))
-      if (count !== announced) {
-        try { sessionStorage.setItem(key, String(count)) } catch { /* bỏ qua */ }
+      if (!messages.error && messages.data !== null) {
+        const count = Number(messages.data)
+        setUnread({ userId: user.id, count })
+        announce(count, 'tin-nhan', setNoticePopup)
+      }
+      if (rooms && !rooms.error && rooms.count !== null) {
+        setRoomUnread({ userId: user.id, count: rooms.count })
+        announce(rooms.count, 'thong-bao-phong', setRoomPopup)
       }
     }
     void loadUnread()
@@ -96,12 +109,15 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
       document.removeEventListener('visibilitychange', onFocus)
       void supabase.removeChannel(channel)
     }
-  }, [user?.id])
+  }, [user?.id, user?.vaiTro])
   useEffect(() => {
-    if (!noticePopup) return
-    const timer = window.setTimeout(() => setNoticePopup(0), 10000)
+    if (!noticePopup && !roomPopup) return
+    const timer = window.setTimeout(() => {
+      setNoticePopup(0)
+      setRoomPopup(0)
+    }, 10000)
     return () => window.clearTimeout(timer)
-  }, [noticePopup])
+  }, [noticePopup, roomPopup])
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuLocation, setMenuLocation] = useState(location)
   if (menuLocation !== location) {
@@ -154,17 +170,18 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
           <span className="sunsilk-brand-copy"><span className="sunsilk-brand-name">SUNSILK</span><span className="sunsilk-brand-description">QUẢN LÝ NHÀ TRỌ</span></span>
         </Link>
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
-         <Link to="/tin-nhan" aria-label={hasUnreadNotifications ? 'Tin nhắn, có tin chưa đọc' : 'Tin nhắn'} aria-current={pathname === '/tin-nhan' ? 'page' : undefined} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${pathname === '/tin-nhan' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-emerald-900 hover:bg-emerald-50'}`}>
+         <Link to="/tin-nhan" aria-label={hasUnreadNotifications ? 'Tin nhắn, có thông báo chưa đọc' : 'Tin nhắn'} aria-current={pathname === '/tin-nhan' ? 'page' : undefined} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${pathname === '/tin-nhan' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-gray-200 text-emerald-900 hover:bg-emerald-50'}`}>
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.6-3.1A7.5 7.5 0 1 1 20 11.5Z" /><path d="M9 11.5h7" /></svg>
           {hasUnreadNotifications && <span aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
          </Link>
-            {noticePopup > 0 && pathname !== '/tin-nhan' && (
+            {(noticePopup > 0 || roomPopup > 0) && pathname !== '/tin-nhan' && (
             <div role="status" className="fixed right-4 top-[88px] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-emerald-100 bg-white p-4 shadow-lg">
-              <p className="text-sm font-semibold text-emerald-950">Bạn có {noticePopup} tin nhắn mới</p>
+              {noticePopup > 0 && <p className="text-sm font-semibold text-emerald-950">Bạn có {noticePopup} tin nhắn mới</p>}
+              {roomPopup > 0 && <p className="text-sm font-semibold text-emerald-950">Bạn có {roomPopup} thông báo mới từ phòng</p>}
               <p className="mt-1 text-xs text-gray-600">Nhấn để xem nội dung chi tiết.</p>
               <div className="mt-3 flex gap-2">
-                <Link to="/tin-nhan" onClick={() => setNoticePopup(0)} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Xem ngay</Link>
-                <button type="button" onClick={() => setNoticePopup(0)} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">Để sau</button>
+                <Link to="/tin-nhan" onClick={() => { setNoticePopup(0); setRoomPopup(0) }} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Xem ngay</Link>
+                <button type="button" onClick={() => { setNoticePopup(0); setRoomPopup(0) }} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">Để sau</button>
               </div>
             </div>
           )}
