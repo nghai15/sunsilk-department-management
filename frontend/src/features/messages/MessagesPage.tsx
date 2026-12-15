@@ -372,7 +372,7 @@ function RoomHistory({ roomThreadId, revision, onReadAlert }: {
           {alert.tao_luc && <time className="text-xs text-gray-500" dateTime={alert.tao_luc}>{dateTime.format(new Date(alert.tao_luc))}</time>}
           <div className="flex flex-wrap gap-x-4">
             {alert.duong_dan?.startsWith('/') && !alert.duong_dan.startsWith('//') && <Link className="inline-flex min-h-11 items-center text-emerald-900 underline" to={alert.duong_dan}>Xem chi tiết</Link>}
-            {!alert.doc_luc && <button type="button" className="min-h-11 text-emerald-900 underline" onClick={() => void onReadAlert(alert.id)}>Đánh dấu đã đọc</button>}
+            {!alert.doc_luc && !alert.duong_dan?.startsWith('/issue-management/') && <button type="button" className="min-h-11 text-emerald-900 underline" onClick={() => void onReadAlert(alert.id)}>Đánh dấu đã đọc</button>}
           </div>
         </li>)}
       </ol>

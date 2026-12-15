@@ -47,6 +47,8 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   const [roomUnread, setRoomUnread] = useState<{ userId: string; count: number } | null>(null)
   const [noticePopup, setNoticePopup] = useState(0)
   const [roomPopup, setRoomPopup] = useState(0)
+  const [messageDestination, setMessageDestination] = useState('/tin-nhan')
+  const [roomDestination, setRoomDestination] = useState('/tin-nhan')
   const hasUnreadNotifications = (unread?.userId === user?.id && (unread?.count ?? 0) > 0)
     || (roomUnread?.userId === user?.id && (roomUnread?.count ?? 0) > 0)
   useEffect(() => {
@@ -58,11 +60,15 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
     let request = 0
     const loadUnread = async () => {
       const currentRequest = ++request
-      const [messages, rooms] = await Promise.all([
+      const [messages, rooms, latestMessage] = await Promise.all([
         supabase.rpc('so_tin_nhan_chua_doc'),
         user.vaiTro === 'chu_tro'
-          ? supabase.rpc('thong_bao_cua_phong', {}, { count: 'exact', head: true })
+          ? supabase.rpc('thong_bao_cua_phong', {}, { count: 'exact' })
+            .order('tao_luc', { ascending: false }).order('id', { ascending: false }).limit(1)
           : null,
+        supabase.from('thong_bao').select('duong_dan').eq('nguoi_nhan_id', userId)
+          .is('doc_luc', null).contains('du_lieu', { tin_nhan: true })
+          .order('tao_luc', { ascending: false }).order('id', { ascending: false }).limit(1),
       ])
       if (cancelled || currentRequest !== request) return
       function announce(count: number, topic: string, setPopup: typeof setNoticePopup) {
@@ -77,10 +83,15 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
       }
       if (!messages.error && messages.data !== null) {
         const count = Number(messages.data)
+        const path = latestMessage.data?.[0]?.duong_dan
+        setMessageDestination(path?.startsWith('/tin-nhan?') ? path : '/tin-nhan')
         setUnread({ userId: user.id, count })
         announce(count, 'tin-nhan', setNoticePopup)
       }
       if (rooms && !rooms.error && rooms.count !== null) {
+        const path: string | null | undefined = rooms.data?.[0]?.duong_dan
+        setRoomDestination(path?.startsWith('/issue-management/') ? path + '#lich-su-su-co'
+          : path?.startsWith('/') && !path.startsWith('//') ? path : '/tin-nhan')
         setRoomUnread({ userId: user.id, count: rooms.count })
         announce(rooms.count, 'thong-bao-phong', setRoomPopup)
       }
@@ -143,7 +154,7 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
   const staff = user?.vaiTro !== 'nguoi_thue'
   const admin = user?.vaiTro === 'chu_tro' || user?.vaiTro === 'quan_tri'
   const linkGroups = [
-    { id: 'operations', links: [['/', 'Tổng quan'], ['/khu-phong', staff ? 'Khu & phòng' : 'Khu trọ'], ['/hop-dong', 'Hợp đồng'], ['/billing', 'Hóa đơn & thanh toán'], ...(admin ? [['/nguoi-thue', 'Người thuê']] : []), [staff ? '/issue-management' : '/issues', 'Sự cố']] },
+    { id: 'operations', links: [['/', 'Tổng quan'], ...(staff ? [['/khu-phong', 'Khu & phòng']] : []), ['/hop-dong', 'Hợp đồng'], ['/billing', 'Hóa đơn & thanh toán'], ...(admin ? [['/nguoi-thue', 'Người thuê']] : []), [staff ? '/issue-management' : '/issues', 'Sự cố']] },
     ...(admin ? [{ id: 'staff', links: [['/nhan-su', 'Nhân sự']] }] : []),
     { id: 'account', links: [['/tin-nhan', 'Tin nhắn'], ['/tai-khoan', 'Tài khoản']] },
   ]
@@ -174,13 +185,14 @@ export function AppLayout({ wide = false }: { wide?: boolean }) {
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.6-3.1A7.5 7.5 0 1 1 20 11.5Z" /><path d="M9 11.5h7" /></svg>
           {hasUnreadNotifications && <span aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
          </Link>
-            {(noticePopup > 0 || roomPopup > 0) && pathname !== '/tin-nhan' && (
+            {(noticePopup > 0 || roomPopup > 0) && (
             <div role="status" className="fixed right-4 top-[88px] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-emerald-100 bg-white p-4 shadow-lg">
               {noticePopup > 0 && <p className="text-sm font-semibold text-emerald-950">Bạn có {noticePopup} tin nhắn mới</p>}
               {roomPopup > 0 && <p className="text-sm font-semibold text-emerald-950">Bạn có {roomPopup} thông báo mới từ phòng</p>}
               <p className="mt-1 text-xs text-gray-600">Nhấn để xem nội dung chi tiết.</p>
-              <div className="mt-3 flex gap-2">
-                <Link to="/tin-nhan" onClick={() => { setNoticePopup(0); setRoomPopup(0) }} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Xem ngay</Link>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {noticePopup > 0 && <Link to={messageDestination} onClick={() => setNoticePopup(0)} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Mở tin nhắn</Link>}
+                {roomPopup > 0 && <Link to={roomDestination} onClick={() => setRoomPopup(0)} className="rounded-lg bg-emerald-900 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">{roomDestination.endsWith('#lich-su-su-co') ? 'Lịch sử sự cố' : 'Xem thông báo'}</Link>}
                 <button type="button" onClick={() => { setNoticePopup(0); setRoomPopup(0) }} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">Để sau</button>
               </div>
             </div>

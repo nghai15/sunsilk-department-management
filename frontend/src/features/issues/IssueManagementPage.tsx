@@ -3,11 +3,12 @@ import { IssueEvidencePicker } from './IssueEvidencePicker'
 import { mediaExtensions } from './issueMediaValidation'
 import { IssueMedia } from './IssueMedia'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../../services/supabase'
 import { useAuth } from '../auth/useAuth'
+import { messagesReadEvent } from '../messages/messageRead'
 import { NHAN_TRANG_THAI_SU_CO } from '../../utils/suCo'
 import type { TrangThaiSuCo } from '../../types'
 
@@ -66,6 +67,7 @@ type ThongBao = {
 export default function IssueManagementPage() {
   const { user } = useAuth()
   const { issueId } = useParams()
+  const historySection = useRef<HTMLDivElement>(null)
 
   const [danhSach, setDanhSach] = useState<SuCoItem[]>([])
   const [danhSachPhong, setDanhSachPhong] = useState<PhongItem[]>([])
@@ -165,11 +167,25 @@ export default function IssueManagementPage() {
 
   useEffect(() => {
     void taiDanhSach()
-  }, [])
+  }, [issueId])
+
+  const selectedIssueId = suCoChon?.id
+  useEffect(() => {
+    if (!issueId || selectedIssueId !== issueId) return
+    const frame = window.requestAnimationFrame(() => historySection.current?.focus())
+    return () => window.cancelAnimationFrame(frame)
+  }, [issueId, selectedIssueId])
 
   // MỞ POPUP CHI TIẾT SỰ CỐ
   async function moChiTiet(item: SuCoItem) {
     setSuCoChon(item)
+    if (user) {
+      void supabase.from('thong_bao').update({ doc_luc: new Date().toISOString() })
+        .eq('nguoi_nhan_id', user.id).eq('loai', 'su_co').is('doc_luc', null)
+        .contains('du_lieu', { su_co_id: item.id }).then(({ error }) => {
+          if (!error) window.dispatchEvent(new Event(messagesReadEvent))
+        })
+    }
 
     setTrangThaiMoi(
       item.trang_thai === 'cho_tiep_nhan'
@@ -705,8 +721,8 @@ export default function IssueManagementPage() {
                 </fieldset>
 
                 {/* LỊCH SỬ XỬ LÝ */}
-                <div className="border-t pt-4">
-                  <h3 className="mb-3 font-semibold">
+                <div ref={historySection} id="lich-su-su-co" tabIndex={-1} aria-labelledby="lich-su-su-co-title" className="border-t pt-4">
+                  <h3 id="lich-su-su-co-title" className="mb-3 font-semibold">
                     Lịch sử xử lý
                   </h3>
 
