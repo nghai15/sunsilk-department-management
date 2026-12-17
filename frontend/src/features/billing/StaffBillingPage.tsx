@@ -79,7 +79,8 @@ export default function StaffBillingPage() {
   function exportCsv() {
     const escape = (v: unknown) => { let text = String(v ?? ''); if (/^[=+\-@\t\r]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"' }
     const data = [['Phòng', 'Khu trọ', 'Người thuê', 'Kỳ', 'Tổng tiền', 'Đã thu', 'Còn nợ', 'Trạng thái'], ...filtered.map(b => [b.phong_tro?.so_phong, b.phong_tro?.khu_tro?.ten, b.hop_dong?.nguoi_thue?.ho_ten, b.thang_nam, b.tong_tien, paid(b), b.la_ban_nhap ? '' : Math.max(0, Number(b.tong_tien) - paid(b)), status(b)])]
-    const url = URL.createObjectURL(new Blob(['\ufeff' + data.map(row => row.map(escape).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+    const csv = '\ufeffsep=,\r\n' + data.map(row => row.map(escape).join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const link = document.createElement('a'); link.href = url; link.download = 'hoa-don.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   return <div className="tenant-billing"><Link className="bill-link" to="/">← Tổng quan</Link><div className="billing-title"><div><p className="eyebrow">QUẢN LÝ THU TIỀN</p><h1>Hóa đơn & thanh toán</h1><p>{user?.vaiTro === 'quan_ly' ? 'Theo dõi và kiểm tra trong khu được phân công.' : 'Theo dõi công nợ và thanh toán tự động qua SePay.'}</p></div></div>
