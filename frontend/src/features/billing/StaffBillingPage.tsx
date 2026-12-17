@@ -39,6 +39,8 @@ export default function StaffBillingPage() {
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [exportError, setExportError] = useState('')
+  const [exporting, setExporting] = useState(false)
   useEffect(() => {
     let cancelled = false
     setLoading(true); setError('')
@@ -76,12 +78,43 @@ export default function StaffBillingPage() {
   const paid = (b: StaffBill) => b.thanh_toan.filter(p => p.trang_thai === 'da_duyet').reduce((sum, p) => sum + Number(p.so_tien), 0)
   const selectedBill = rows.find(b => b.id === selected)
   useEffect(() => { setPage(0) }, [area, month, room, filter, tab])
-  function exportCsv() {
-    const escape = (v: unknown) => { let text = String(v ?? ''); if (/^[=+\-@\t\r]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"' }
-    const data = [['Phòng', 'Khu trọ', 'Người thuê', 'Kỳ', 'Tổng tiền', 'Đã thu', 'Còn nợ', 'Trạng thái'], ...filtered.map(b => [b.phong_tro?.so_phong, b.phong_tro?.khu_tro?.ten, b.hop_dong?.nguoi_thue?.ho_ten, b.thang_nam, b.tong_tien, paid(b), b.la_ban_nhap ? '' : Math.max(0, Number(b.tong_tien) - paid(b)), status(b)])]
-    const csv = '\ufeffsep=,\r\n' + data.map(row => row.map(escape).join(',')).join('\r\n')
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a'); link.href = url; link.download = 'hoa-don.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+  async function exportExcel() {
+    setExporting(true)
+    setExportError('')
+    try {
+      const { default: ExcelJS } = await import('exceljs')
+      const workbook = new ExcelJS.Workbook()
+      const sheet = workbook.addWorksheet('Hóa đơn', { views: [{ state: 'frozen', ySplit: 1 }] })
+      sheet.columns = [
+        { header: 'Phòng', width: 12 }, { header: 'Khu trọ', width: 24 },
+        { header: 'Người thuê', width: 30 }, { header: 'Kỳ', width: 12 },
+        { header: 'Tổng tiền', width: 16 }, { header: 'Đã thu', width: 16 },
+        { header: 'Còn nợ', width: 16 }, { header: 'Trạng thái', width: 24 },
+      ]
+      sheet.getRow(1).font = { bold: true }
+      sheet.autoFilter = 'A1:H1'
+      for (const bill of filtered) {
+        const total = Number(bill.tong_tien)
+        const collected = paid(bill)
+        sheet.addRow([
+          bill.phong_tro?.so_phong, bill.phong_tro?.khu_tro?.ten,
+          bill.hop_dong?.nguoi_thue?.ho_ten, bill.thang_nam, total, collected,
+          bill.la_ban_nhap ? null : Math.max(0, total - collected), status(bill),
+        ])
+      }
+      for (const column of [5, 6, 7]) sheet.getColumn(column).numFmt = '#,##0'
+      const bytes = await workbook.xlsx.writeBuffer()
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'hoa-don.xlsx'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch {
+      setExportError('Không xuất được tệp Excel. Vui lòng thử lại.')
+    } finally {
+      setExporting(false)
+    }
   }
   return <div className="tenant-billing"><Link className="bill-link" to="/">← Tổng quan</Link><div className="billing-title"><div><p className="eyebrow">QUẢN LÝ THU TIỀN</p><h1>Hóa đơn & thanh toán</h1><p>{user?.vaiTro === 'quan_ly' ? 'Theo dõi và kiểm tra trong khu được phân công.' : 'Theo dõi công nợ và thanh toán tự động qua SePay.'}</p></div></div>
    <nav className="flex flex-wrap gap-2 mb-6" aria-label="Quản lý hóa đơn">
@@ -112,7 +145,8 @@ export default function StaffBillingPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">{[['Đã thu', money(issued.reduce((sum, b) => sum + paid(b), 0))], ['Còn phải thu', money(issued.reduce((sum, b) => sum + Math.max(0, Number(b.tong_tien) - paid(b)), 0))], ['Chờ kiểm tra chỉ số', String(filtered.filter(b => b.la_ban_nhap).length)]].map(([label, value]) => <div key={label} className="meter-card"><p className="text-xs text-gray-500">{label}</p><strong className="text-2xl">{value}</strong></div>)}</div>
       <div className="mb-5 flex flex-wrap items-end gap-3"><label className="text-xs">Khu trọ<select className={`${field} mt-1 block h-11 max-w-full`} value={area} onChange={e => setBillingScope('area', e.target.value)}><option value="">Tất cả khu</option>{area && !areas.some(a => a.id === area) && <option value={area}>Khu đã chọn</option>}{areas.map(({ id, ten }) => <option key={id} value={id}>{ten}</option>)}</select></label><div className="flex items-end gap-2"><label className="text-xs">Kỳ hóa đơn<input className={`${field} mt-1 block h-11 max-w-full`} type="month" value={month} onChange={e => setBillingScope('period', e.target.value)} /></label>{month && <button type="button" className="bill-link h-11 text-sm" onClick={() => setBillingScope('period', '')}>Tất cả kỳ</button>}</div><label className="text-xs">Phòng<input className={`${field} mt-1 block h-11 max-w-full`} placeholder="Tìm số phòng" value={room} onChange={e => setRoom(e.target.value)} /></label><label className="text-xs">Trạng thái<select className={`${field} mt-1 block h-11 max-w-full`} value={filter} onChange={e => setFilter(e.target.value)}><option value="">Tất cả</option><option value="draft">Chờ kiểm tra chỉ số</option><option value="chua_thanh_toan">Chưa thanh toán</option><option value="cho_xac_nhan">Chờ đối soát</option><option value="thanh_toan_mot_phan">Thanh toán một phần</option><option value="da_thanh_toan">Đã thanh toán</option><option value="qua_han">Quá hạn</option></select></label></div>
       {error && <p role="alert" className="bill-error">{error} <button className="underline" onClick={() => setRevision(n => n + 1)}>Thử lại</button></p>}
-      {loading ? <p role="status">Đang tải hóa đơn…</p> : <><div className="overflow-x-auto rounded-xl border border-gray-200 bg-white"><table className="w-full text-sm text-left"><thead className="bg-emerald-50"><tr>{['Phòng / Khu', 'Kỳ', 'Tổng tiền', 'Còn nợ', 'Trạng thái', ''].map((h, i) => <th key={i} className="px-4 py-3 font-medium whitespace-nowrap">{h}</th>)}</tr></thead><tbody>{filtered.slice(page * 20, page * 20 + 20).map(b => <tr key={b.id} className="border-t border-gray-100"><td className="p-4"><strong>{b.phong_tro?.so_phong}</strong><small className="block text-gray-500">{b.phong_tro?.khu_tro?.ten}</small></td><td className="p-4 whitespace-nowrap">{b.thang_nam}</td><td className="p-4 whitespace-nowrap">{money(Number(b.tong_tien))}</td><td className="p-4 whitespace-nowrap">{b.la_ban_nhap ? 'Tạm tính' : money(Math.max(0, Number(b.tong_tien) - paid(b)))}</td><td className="p-4">{status(b)}</td><td className="p-4"><button className="bill-link whitespace-nowrap" onClick={() => setSelected(b.id)}>Chi tiết</button></td></tr>)}</tbody></table>{!filtered.length && <p className="p-6 text-gray-500">Không có hóa đơn phù hợp.</p>}</div><div className="my-4 flex flex-wrap items-center justify-between gap-4 text-sm"><button className="bill-link" onClick={exportCsv} disabled={!filtered.length}>Xuất CSV theo bộ lọc</button><div className="flex gap-4"><button disabled={!page} onClick={() => setPage(n => n - 1)}>← Trước</button><span>{filtered.length} hóa đơn · Trang {page + 1}</span><button disabled={(page + 1) * 20 >= filtered.length} onClick={() => setPage(n => n + 1)}>Sau →</button></div></div>
+      {exportError && <p role="alert" className="bill-error">{exportError}</p>}
+      {loading ? <p role="status">Đang tải hóa đơn…</p> : <><div className="overflow-x-auto rounded-xl border border-gray-200 bg-white"><table className="w-full text-sm text-left"><thead className="bg-emerald-50"><tr>{['Phòng / Khu', 'Kỳ', 'Tổng tiền', 'Còn nợ', 'Trạng thái', ''].map((h, i) => <th key={i} className="px-4 py-3 font-medium whitespace-nowrap">{h}</th>)}</tr></thead><tbody>{filtered.slice(page * 20, page * 20 + 20).map(b => <tr key={b.id} className="border-t border-gray-100"><td className="p-4"><strong>{b.phong_tro?.so_phong}</strong><small className="block text-gray-500">{b.phong_tro?.khu_tro?.ten}</small></td><td className="p-4 whitespace-nowrap">{b.thang_nam}</td><td className="p-4 whitespace-nowrap">{money(Number(b.tong_tien))}</td><td className="p-4 whitespace-nowrap">{b.la_ban_nhap ? 'Tạm tính' : money(Math.max(0, Number(b.tong_tien) - paid(b)))}</td><td className="p-4">{status(b)}</td><td className="p-4"><button className="bill-link whitespace-nowrap" onClick={() => setSelected(b.id)}>Chi tiết</button></td></tr>)}</tbody></table>{!filtered.length && <p className="p-6 text-gray-500">Không có hóa đơn phù hợp.</p>}</div><div className="my-4 flex flex-wrap items-center justify-between gap-4 text-sm"><button className="bill-link" onClick={() => void exportExcel()} disabled={exporting || !filtered.length}>{exporting ? 'Đang xuất…' : 'Xuất Excel theo bộ lọc'}</button><div className="flex gap-4"><button disabled={!page} onClick={() => setPage(n => n - 1)}>← Trước</button><span>{filtered.length} hóa đơn · Trang {page + 1}</span><button disabled={(page + 1) * 20 >= filtered.length} onClick={() => setPage(n => n + 1)}>Sau →</button></div></div>
       {selectedBill && <StaffBillDetail key={`${selected}-${revision}`} bill={selectedBill} onSaved={() => setRevision(n => n + 1)} onClose={() => setSelected('')} />}
       {selected && !selectedBill && <p className="bill-error mt-4">Không tìm thấy hóa đơn trong danh sách được phép xem.</p>}
       </>}
