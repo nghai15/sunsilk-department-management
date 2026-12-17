@@ -73,7 +73,7 @@ export default function TenantInvoicesPage() {
   if (!billId && canViewDemo && params.get('demo') === 'receipt') {
     return <>
       <BillingNavigation />
-      <main className="tenant-billing tenant-invoices">
+      <main className="tenant-billing tenant-invoices tenant-mobile-page">
         <div className="demo-notice">Dữ liệu mẫu · Không phát sinh khoản phải thu hoặc giao dịch.</div>
         <section className="meter-card mt-4 space-y-4">
           <div>
@@ -101,9 +101,9 @@ export default function TenantInvoicesPage() {
     {loading ? <p className="p-6" role="status">Đang tải hóa đơn…</p>
       : error ? <div className="p-6"><p role="alert">{error}</p><button className="mt-3 underline" onClick={() => setRetry(n => n + 1)}>Thử lại</button></div>
         : billId && config ? <>{invoices[0]?.la_ban_nhap && invoices[0]?.ghi_chu_kiem_tra && <div className="p-6" role="alert"><p className="bill-error">Yêu cầu gửi lại: {invoices[0].ghi_chu_kiem_tra}</p><Link className="bill-primary mt-3" to={`/billing/chi-so?contract=${invoices[0].hop_dong_id}&period=${invoices[0].ky}`}>Nhập và chụp lại công tơ </Link></div>} <TenantBillingFlow key={`${billId}-${retry}`} config={config} invoiceOnly onPaymentUpdated={paymentUpdated} /></>
-          : <main className="tenant-billing tenant-invoices">
+          : <main className="tenant-billing tenant-invoices tenant-mobile-page">
             <div className="billing-title flex-wrap">
-              <div><p className="eyebrow">HÓA ĐƠN & THANH TOÁN</p><h1>Hóa đơn của bạn</h1><p>Theo dõi hóa đơn tạm tính, đã phát hành và thông tin thanh toán.</p></div>
+              <div><p className="eyebrow">HÓA ĐƠN & THANH TOÁN</p><h1 className="tenant-mobile-title">Hóa đơn của bạn</h1><p>Theo dõi hóa đơn tạm tính, đã phát hành và thông tin thanh toán.</p></div>
               {canViewDemo && <Link className="bill-secondary" to="/billing?demo=receipt">Xem hóa đơn và biên lai mẫu</Link>}
             </div>
             {invoices.length === 0 ? <section className="meter-card"><h2>Chưa có hóa đơn</h2><p>Hóa đơn sẽ xuất hiện ở đây sau khi được phát hành.</p></section>

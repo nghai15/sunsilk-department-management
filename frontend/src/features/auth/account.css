@@ -28,7 +28,7 @@
 .acc-photo .acc-alert { margin: 0; width: 100%; }
 
 @media (max-width: 640px) {
-  .dashboard.account-page { padding-inline: 16px; }
+
   .account-page .acc-grid { grid-template-columns: minmax(0, 1fr); }
   .account-page .acc-grid, .account-page .acc-forms { gap: 14px; }
   .account-page .acc-profile, .account-page .acc-form { padding: 16px; }

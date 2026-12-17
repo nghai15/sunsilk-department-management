@@ -41,15 +41,15 @@ export default function TenantContractPage() {
     return () => { cancelled = true }
   }, [user, revision])
   const term = contract ? contractTerm(contract.trang_thai, contract.ngay_ket_thuc, currentDay) : null
-  return <main className="mx-auto max-w-4xl p-4 py-8 sm:p-8">
-    <p className="text-xs font-semibold tracking-widest text-emerald-700">SUNSILK / HỢP ĐỒNG</p>
-    <h1 className="mt-3 text-3xl font-semibold tracking-tight">Hợp đồng của bạn</h1>
-    <p className="mt-2 mb-7 text-sm text-gray-500">Thông tin thuê phòng và thời hạn hợp đồng.</p>
+  return <main className="tenant-mobile-page mx-auto max-w-4xl px-4 py-5 sm:p-8">
+    <p className="text-[10px] font-bold tracking-[.2em] text-[#648476]">SUNSILK / HỢP ĐỒNG</p>
+    <h1 className="tenant-mobile-title mt-2 text-3xl font-semibold tracking-tight">Hợp đồng của bạn</h1>
+    <p className="mt-2 mb-5 text-sm text-gray-600 sm:mb-7">Thông tin thuê phòng và thời hạn hợp đồng.</p>
     {loading ? <p role="status" className="rounded-2xl border border-gray-200 bg-white p-8">Đang tải hợp đồng…</p> : error ? <div role="alert" className="rounded-xl bg-red-50 p-5 text-sm text-red-700">{error}<button className="ml-3 underline" onClick={() => { setLoading(true); setRevision(n => n + 1) }}>Thử lại</button></div> : !contract ? <section className="rounded-2xl border border-gray-200 bg-white p-8"><h2 className="font-semibold">Chưa có hợp đồng thuê</h2><p className="mt-2 text-sm text-gray-500">Liên hệ chủ trọ hoặc quản trị viên để được cập nhật hợp đồng.</p></section> : <>
       <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        <header className="flex flex-wrap items-center justify-between gap-4 bg-emerald-900 p-6 text-white sm:p-8"><div><p className="text-sm text-emerald-100">{contract.phong_tro?.khu_tro?.ten}</p><h2 className="mt-2 text-2xl font-semibold">Phòng {contract.phong_tro?.so_phong ?? '—'}</h2><p className="mt-2 text-sm text-emerald-100">{user?.hoTen}</p></div><Link to="/billing" className="rounded-lg border border-emerald-600 px-4 py-3 text-sm hover:bg-emerald-800">Hóa đơn & thanh toán →</Link></header>
-        <div className="p-6 sm:p-8"><div role="status" className={`rounded-xl border p-5 ${term?.tone === 'expired' ? 'border-red-200 bg-red-50 text-red-800' : term?.tone === 'soon' ? 'border-amber-200 bg-amber-50 text-amber-900' : term?.tone === 'neutral' ? 'border-gray-200 bg-gray-50 text-gray-700' : 'border-emerald-100 bg-emerald-50 text-emerald-900'}`}><p className="text-xs font-semibold uppercase tracking-wider">Thời hạn hợp đồng</p><p className="mt-2 text-2xl font-semibold">{term?.label}</p><p className="mt-2 text-sm">{term?.detail}</p></div>
-          <dl className="mt-7 grid gap-6 sm:grid-cols-2">{[
+        <header className="flex flex-wrap items-center justify-between gap-4 bg-emerald-900 p-4 text-white sm:p-8"><div><p className="text-sm text-emerald-100">{contract.phong_tro?.khu_tro?.ten}</p><h2 className="mt-2 text-2xl font-semibold">Phòng {contract.phong_tro?.so_phong ?? '—'}</h2><p className="mt-2 text-sm text-emerald-100">{user?.hoTen}</p></div><Link to="/billing" className="rounded-lg border border-emerald-600 px-4 py-3 text-sm hover:bg-emerald-800">Hóa đơn & thanh toán →</Link></header>
+        <div className="p-4 sm:p-8"><div role="status" className={`rounded-xl border p-5 ${term?.tone === 'expired' ? 'border-red-200 bg-red-50 text-red-800' : term?.tone === 'soon' ? 'border-amber-200 bg-amber-50 text-amber-900' : term?.tone === 'neutral' ? 'border-gray-200 bg-gray-50 text-gray-700' : 'border-emerald-100 bg-emerald-50 text-emerald-900'}`}><p className="text-xs font-semibold uppercase tracking-wider">Thời hạn hợp đồng</p><p className="mt-2 text-2xl font-semibold">{term?.label}</p><p className="mt-2 text-sm">{term?.detail}</p></div>
+          <dl className="mt-5 grid gap-4 sm:mt-7 sm:gap-6 sm:grid-cols-2">{[
             ['Ngày bắt đầu', date(contract.ngay_bat_dau)], ['Ngày kết thúc', contract.ngay_ket_thuc ? date(contract.ngay_ket_thuc) : 'Không xác định thời hạn'],
             ['Giá thuê trong hợp đồng', `${money(contract.gia_thue)} / tháng`], ['Tiền đặt cọc', money(contract.tien_coc)],
             ['Ngày thanh toán', `Ngày ${contract.ngay_thanh_toan} hằng tháng`], ['Số người ở', `${contract.so_nguoi_o} người`],

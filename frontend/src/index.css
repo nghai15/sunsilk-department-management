@@ -24,6 +24,17 @@ input, textarea, select { font-size: 16px; }
 }
 select option:disabled { color: #111827; font-weight: 700; }
 
+@media (max-width: 639px) {
+  .tenant-mobile-page { padding-inline: 16px; }
+  .tenant-mobile-page .tenant-mobile-title,
+  .tenant-dashboard .tenant-mobile-title {
+    font-size: 24px;
+    line-height: 1.25;
+    font-weight: 650;
+    letter-spacing: -.7px;
+  }
+}
+
 /* Link gạch chân -> nút bấm, đồng bộ với .dash-button */
 button.underline, a.underline, button.bill-link, a.bill-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border: 1px solid #dce5df; border-radius: 9px; background: #fff; color: #315647; font-size: 13px; font-weight: 600; line-height: 1.2; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s; }
 button.underline:hover:not(:disabled), a.underline:hover, button.bill-link:hover:not(:disabled), a.bill-link:hover { background: #eef5f1; border-color: #b9d1c5; }

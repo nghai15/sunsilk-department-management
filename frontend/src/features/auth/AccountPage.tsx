@@ -56,11 +56,11 @@ export default function AccountPage() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Không đổi được mật khẩu.') } finally { setBusy(false) }
   }
 
-  return <main className="dashboard account-page">
+  return <main className="dashboard account-page tenant-mobile-page">
     <div className="dash-heading">
       <div>
         <p className="dash-eyebrow">SUNSILK / TÀI KHOẢN</p>
-        <h1>Tài khoản của tôi</h1>
+        <h1 className="tenant-mobile-title">Tài khoản của tôi</h1>
         <p>Quản lý thông tin cá nhân và bảo mật đăng nhập.</p>
       </div>
     </div>

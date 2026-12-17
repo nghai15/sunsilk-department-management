@@ -131,14 +131,14 @@ export default function MessagesPage() {
       : <Link key={threadKey(thread)} to={threadUrl(thread)} aria-current={active ? 'page' : undefined} className={`${row} ${active ? 'bg-emerald-900 font-medium text-white' : 'hover:bg-emerald-50'}`}>{label}</Link>
   }
 
-  return <main className="mx-auto max-w-6xl p-3 sm:p-6">
+  return <main className="tenant-mobile-page mx-auto max-w-6xl px-4 py-5 sm:p-6">
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <h1 className="text-2xl font-semibold text-emerald-950">Tin nhắn</h1>
+      <h1 className="tenant-mobile-title text-2xl font-semibold text-emerald-950">Tin nhắn</h1>
       {user && devicePushConfigured && <PushSetup userId={user.id} />}
     </div>
     {listError && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-red-800">{listError} <button className="underline" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p>}
     {alertError && <p role="alert" className="mb-4 text-sm text-red-800">{alertError}</p>}
-    <div className="grid min-h-[24rem] overflow-hidden rounded-2xl border border-emerald-100 bg-white md:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className="grid overflow-hidden md:min-h-[24rem] rounded-2xl border border-emerald-100 bg-white md:grid-cols-[17rem_minmax(0,1fr)]">
       <nav aria-label="Cuộc trò chuyện" className={`${selected ? 'hidden md:block' : ''} max-h-[70dvh] overflow-y-auto border-emerald-100 p-3 md:border-r`}>
         {!loaded && <p role="status" className="p-3 text-sm text-gray-600">Đang tải cuộc trò chuyện…</p>}
         {loaded && !listError && !threads.length && <p className="p-3 text-sm text-gray-600">Bạn chưa có cuộc trò chuyện nào.</p>}
