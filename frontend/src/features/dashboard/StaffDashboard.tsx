@@ -12,7 +12,7 @@ export default function StaffDashboard() {
   const admin = user?.vaiTro === 'chu_tro' || user?.vaiTro === 'quan_tri'
   const occupancy = data ? percent(data.phong_dang_thue, data.tong_so_phong) : 0
   const collection = data ? percent(data.tong_da_thu, data.tong_phat_hanh) : 0
-  const roomsUrl = khuId ? "/khu-phong?" + new URLSearchParams({ khu: khuId }).toString() : "/khu-phong"
+  const roomsUrl = khuId ? "/khu-phong?" + new URLSearchParams({ khu: khuId }).toString() + "#danh-sach-phong" : "/khu-phong"
   const billingUrl = `/billing?${new URLSearchParams({ area: khuId ?? '', period })}`
   return <main className="dashboard" aria-busy={loading}>
     <div className="dash-heading"><div><p className="dash-eyebrow">SUNSILK / TỔNG QUAN</p><h1>Tổng quan vận hành</h1><p>Theo dõi tài chính, phòng và công việc của bạn tại một nơi.</p></div><button className="dash-button" onClick={refresh} disabled={loading}><span aria-hidden="true">↻</span> Làm mới</button></div>

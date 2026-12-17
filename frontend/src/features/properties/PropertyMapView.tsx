@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { inputClass, primaryClass } from '../../components/Modal'
 import { supabase } from '../../services/supabase'
 import PropertyMap, { propertyPoint, type Point, type Property } from './PropertyMap'
@@ -29,6 +29,8 @@ export default function PropertyMapView({ isTenant, canWrite, revision, onManage
   onManage: (entity: PropertyEntity, property: Property, rowId?: string) => Promise<void>
 }) {
   const [params, setParams] = useSearchParams()
+  const { hash, key } = useLocation()
+  const roomListHeading = useRef<HTMLHeadingElement>(null)
   const selectedId = params.get('khu') ?? ''
   const [properties, setProperties] = useState<Property[]>([])
   const [propertiesReady, setPropertiesReady] = useState(false)
@@ -46,6 +48,13 @@ export default function PropertyMapView({ isTenant, canWrite, revision, onManage
   const edit = pinEdit?.id === selected?.id ? pinEdit : undefined
   const currentRooms = rooms?.propertyId === selected?.id ? rooms : undefined
   const currentServices = services?.propertyId === selected?.id ? services : undefined
+
+  useEffect(() => {
+    if (isTenant || !selected || hash !== '#danh-sach-phong') return
+    const heading = roomListHeading.current
+    heading?.focus({ preventScroll: true })
+    heading?.scrollIntoView({ block: 'start' })
+  }, [hash, isTenant, key, selected?.id])
 
   const select = useCallback((id: string) => {
     setPinEdit(undefined)
@@ -214,7 +223,7 @@ export default function PropertyMapView({ isTenant, canWrite, revision, onManage
           </details>
           {!isTenant && <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-semibold text-emerald-950">Phòng trọ</h3>
+              <h3 id="danh-sach-phong" ref={roomListHeading} tabIndex={-1} className="scroll-mt-28 font-semibold text-emerald-950">Phòng trọ</h3>
               {canWrite && <button type="button" disabled={managing} className="min-h-11 px-2 text-sm text-emerald-900 underline" onClick={() => void onManage('phong', selected)}>Thêm phòng</button>}
             </div>
             <label className="mb-3 block text-sm">Tình trạng phòng
