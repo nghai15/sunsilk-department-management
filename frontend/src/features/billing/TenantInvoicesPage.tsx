@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../services/supabase'
 import { useAuth } from '../auth/useAuth'
 import { BillingNavigation } from './BillingNavigation'
@@ -21,7 +21,9 @@ const labels: Record<string, string> = {
 
 export default function TenantInvoicesPage() {
   const { billId } = useParams()
+  const [params] = useSearchParams()
   const { user } = useAuth()
+  const canViewDemo = user?.hoTen.trim().normalize() === 'Nguyễn Hữu Nghĩa'
   const [invoices, setInvoices] = useState<InvoiceRow[]>([])
   const [config, setConfig] = useState<BillingConfig>()
   const [loading, setLoading] = useState(true)
@@ -68,8 +70,35 @@ export default function TenantInvoicesPage() {
     return () => { cancelled = true }
   }, [billId, user?.id, retry])
 
+  if (!billId && canViewDemo && params.get('demo') === 'receipt') {
+    return <>
+      <BillingNavigation />
+      <main className="tenant-billing">
+        <div className="demo-notice">Dữ liệu mẫu · Không phát sinh khoản phải thu hoặc giao dịch.</div>
+        <section className="meter-card mt-4 space-y-4">
+          <div>
+            <h1 className="text-xl font-semibold">Hóa đơn sắp đến hạn · Bản mẫu</h1>
+            <p className="mt-1 text-sm text-gray-600">Nguyễn Hữu Nghĩa · Đến hạn sau 7 ngày</p>
+          </div>
+          <dl className="space-y-2 text-sm">
+            <div className="flex justify-between gap-3"><dt>Tiền phòng</dt><dd>{money(2_500_000)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Đã nhận trước · Mẫu</dt><dd>{money(500_000)}</dd></div>
+            <div className="flex justify-between gap-3 border-t border-emerald-100 pt-2 font-semibold"><dt>Còn phải thanh toán · Mẫu</dt><dd>{money(2_000_000)}</dd></div>
+          </dl>
+          <details className="rounded-lg border border-emerald-100 p-3 text-sm">
+            <summary className="cursor-pointer font-semibold text-emerald-900">Xem biên lai mẫu</summary>
+            <p className="mt-3 font-semibold">{money(500_000)} · Tiền mặt</p>
+            <p className="mt-1 text-gray-600">Biên lai DEMO-001 · Đã ghi nhận một phần</p>
+          </details>
+          <Link className="bill-link" to="/billing">Về danh sách hóa đơn</Link>
+        </section>
+      </main>
+    </>
+  }
+
   return <>
     <BillingNavigation />
+    {!billId && canViewDemo && <div className="tenant-billing"><Link className="bill-link" to="/billing?demo=receipt">Xem hóa đơn và biên lai mẫu</Link></div>}
     {loading ? <p className="p-6" role="status">Đang tải hóa đơn…</p>
       : error ? <div className="p-6"><p role="alert">{error}</p><button className="mt-3 underline" onClick={() => setRetry(n => n + 1)}>Thử lại</button></div>
         : billId && config ? <>{invoices[0]?.la_ban_nhap && invoices[0]?.ghi_chu_kiem_tra && <div className="p-6" role="alert"><p className="bill-error">Yêu cầu gửi lại: {invoices[0].ghi_chu_kiem_tra}</p><Link className="bill-primary mt-3" to={`/billing/chi-so?contract=${invoices[0].hop_dong_id}&period=${invoices[0].ky}`}>Nhập và chụp lại công tơ </Link></div>} <TenantBillingFlow key={`${billId}-${retry}`} config={config} invoiceOnly onPaymentUpdated={paymentUpdated} /></>
