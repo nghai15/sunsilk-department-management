@@ -26,3 +26,13 @@
 .acc-photo { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 16px; }
 .acc-photo-hint { margin: 0; font-size: 12px; color: #6b7c74; }
 .acc-photo .acc-alert { margin: 0; width: 100%; }
+
+@media (max-width: 640px) {
+  .dashboard.account-page { padding-inline: 16px; }
+  .account-page .acc-grid { grid-template-columns: minmax(0, 1fr); }
+  .account-page .acc-grid, .account-page .acc-forms { gap: 14px; }
+  .account-page .acc-profile, .account-page .acc-form { padding: 16px; }
+  .account-page .acc-meta { margin-top: 16px; padding-top: 14px; gap: 10px; }
+  .account-page .acc-meta dd, .account-page .acc-field { overflow-wrap: anywhere; }
+  .account-page .dash-button { max-width: 100%; white-space: normal; }
+}
