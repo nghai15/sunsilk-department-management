@@ -13,7 +13,7 @@ let created = false;
 try {
   docker(['exec',container,'createdb','-U','postgres',database]); created = true;
   sql(`CREATE SCHEMA auth; CREATE SCHEMA storage;
-    CREATE TABLE auth.users(id uuid PRIMARY KEY, instance_id uuid, aud text, role text, phone text, encrypted_password text, phone_confirmed_at timestamptz, raw_app_meta_data jsonb, raw_user_meta_data jsonb, created_at timestamptz, updated_at timestamptz, confirmation_token text, recovery_token text, email_change_token_new text, email_change text, email_change_token_current text, phone_change text, phone_change_token text, reauthentication_token text);
+    CREATE TABLE auth.users(id uuid PRIMARY KEY, instance_id uuid, aud text, role text, phone text, email text, encrypted_password text, phone_confirmed_at timestamptz, raw_app_meta_data jsonb, raw_user_meta_data jsonb, created_at timestamptz, updated_at timestamptz, confirmation_token text, recovery_token text, email_change_token_new text, email_change text, email_change_token_current text, phone_change text, phone_change_token text, reauthentication_token text);
     CREATE TABLE auth.identities(user_id uuid REFERENCES auth.users(id), provider_id text, identity_data jsonb, provider text, last_sign_in_at timestamptz,created_at timestamptz,updated_at timestamptz);
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);

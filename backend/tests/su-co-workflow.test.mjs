@@ -13,6 +13,35 @@ const ROOM_A = id('20', 1), ROOM_B = id('20', 2);
 const ISSUE_A = id('40', 1), ISSUE_B = id('40', 2);
 let legacy;
 
+test('tenant room group shares one thread with both rooms and excludes other properties', async () => {
+  const primary = id('00', 21), roommate = id('00', 22);
+  const room = id('20', 21), contract = id('30', 21);
+  await db.exec('BEGIN');
+  try {
+    await db.query('INSERT INTO auth.users (id, phone) VALUES ($1, $2), ($3, $4)', [primary, '84900000621', roommate, '84900000622']);
+    await db.query("INSERT INTO phong_tro (id, khu_tro_id, so_phong, gia_thue_co_ban) VALUES ($1, $2, 'A102', 1000000)", [room, AREA_A]);
+    await db.query('INSERT INTO hop_dong (id, phong_id, nguoi_thue_id, ngay_bat_dau, gia_thue, tien_coc, so_nguoi_o) VALUES ($1, $2, $3, CURRENT_DATE, 1000000, 0, 2)', [contract, room, primary]);
+    await db.query('INSERT INTO nguoi_o_cung (hop_dong_id, nguoi_dung_id) VALUES ($1, $2)', [contract, roommate]);
+    const list = () => db.query("SELECT luong_id, tieu_de FROM danh_sach_luong_tin_nhan() WHERE kenh = 'nguoi_thue'");
+    const { rows } = await asUser(TENANT_A, list);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].tieu_de, 'A102');
+    const threadId = rows[0].luong_id;
+    for (const resident of [primary, roommate]) {
+      assert.deepEqual((await asUser(resident, list)).rows, [{ luong_id: threadId, tieu_de: 'A101' }]);
+    }
+    const send = () => db.query("SELECT gui_tin_nhan('nguoi_thue', $1, 'Xin chào')", [threadId]);
+    await asUser(TENANT_A, send);
+    const read = () => db.query("SELECT noi_dung FROM tin_nhan WHERE kenh = 'nguoi_thue' AND luong_id = $1", [threadId]);
+    for (const resident of [primary, roommate]) {
+      assert.deepEqual((await asUser(resident, read)).rows, [{ noi_dung: 'Xin chào' }]);
+    }
+    assert.deepEqual((await asUser(TENANT_B, read)).rows, []);
+  } finally {
+    await db.exec('ROLLBACK');
+  }
+});
+
 async function asUser(userId, action) {
   await db.exec('RESET ROLE');
   await db.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [userId]);
@@ -58,7 +87,7 @@ before(async () => {
     CREATE ROLE authenticated NOLOGIN;
     CREATE ROLE service_role NOLOGIN BYPASSRLS;
     CREATE SCHEMA auth;
-    CREATE TABLE auth.users (id uuid PRIMARY KEY, phone text, raw_user_meta_data jsonb);
+    CREATE TABLE auth.users (id uuid PRIMARY KEY, phone text, email text, raw_user_meta_data jsonb);
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
       SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid
     $$;
@@ -82,7 +111,7 @@ before(async () => {
     await db.exec(await readFile(new URL(name, dir), 'utf8'));
   }
   for (const [i, name] of ['Quản trị', 'Chủ trọ', 'Quản lý', 'Thuê A', 'Thuê B'].entries()) {
-    await db.query('INSERT INTO auth.users VALUES ($1, $2, $3)', [
+    await db.query('INSERT INTO auth.users (id, phone, raw_user_meta_data) VALUES ($1, $2, $3)', [
       id('00', i + 1), `8490000060${i + 1}`, JSON.stringify({ ho_ten: name }),
     ]);
   }

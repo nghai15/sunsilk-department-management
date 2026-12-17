@@ -162,7 +162,7 @@ export default function MessagesPage() {
           </h2>
           <div id={`message-rooms-${id}`} hidden={!isGroupExpanded(id)} className="pl-2">
             {rooms.filter(room => room.kenh !== 'nguoi_thue').map(renderThread)}
-            {rooms.some(room => room.kenh === 'nguoi_thue') && <p className="px-3 pt-2 text-xs font-medium text-gray-600">Người thuê</p>}
+            {rooms.some(room => room.kenh === 'nguoi_thue') && <p className="px-3 pt-2 text-xs font-medium text-gray-600">Nhóm phòng</p>}
             {rooms.filter(room => room.kenh === 'nguoi_thue').map(renderThread)}
           </div>
         </section>})}
@@ -295,6 +295,7 @@ function Conversation({ thread, title, userId, revision, showRoomHistory, onRead
     </div>
     {thread.co_the_gui && <form onSubmit={send} className="space-y-2 border-t border-emerald-100 p-3 sm:p-4">
       {kenh === 'tat_ca' && <p className="text-sm text-gray-600">Gửi đến tất cả người thuê có hợp đồng hiệu lực trong các khu của bạn.</p>}
+      {kenh === 'nguoi_thue' && <p className="text-sm text-gray-600">Tin nhắn được gửi cho người thuê đang ở cả hai phòng.</p>}
       <label htmlFor="message-body" className="sr-only">Nội dung tin nhắn</label>
       <div className="rounded-2xl border border-gray-300 bg-white p-2 focus-within:border-emerald-600">
         <textarea id="message-body" rows={2} maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} disabled={sending}
