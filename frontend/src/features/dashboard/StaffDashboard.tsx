@@ -12,6 +12,7 @@ export default function StaffDashboard() {
   const admin = user?.vaiTro === 'chu_tro' || user?.vaiTro === 'quan_tri'
   const occupancy = data ? percent(data.phong_dang_thue, data.tong_so_phong) : 0
   const collection = data ? percent(data.tong_da_thu, data.tong_phat_hanh) : 0
+  const roomsUrl = khuId ? "/khu-phong?" + new URLSearchParams({ khu: khuId }).toString() : "/khu-phong"
   const billingUrl = `/billing?${new URLSearchParams({ area: khuId ?? '', period })}`
   return <main className="dashboard" aria-busy={loading}>
     <div className="dash-heading"><div><p className="dash-eyebrow">SUNSILK / TỔNG QUAN</p><h1>Tổng quan vận hành</h1><p>Theo dõi tài chính, phòng và công việc của bạn tại một nơi.</p></div><button className="dash-button" onClick={refresh} disabled={loading}><span aria-hidden="true">↻</span> Làm mới</button></div>
@@ -23,7 +24,7 @@ export default function StaffDashboard() {
       <section className="dash-kpis" aria-label="Chỉ số chính">
         <Link to={billingUrl} className="dash-kpi featured"><div className="dash-kpi-label">Tiền đã thu <span className="dash-mini-tag">Đã duyệt</span></div><strong>{money(data.tong_da_thu)}</strong><span>Từ hóa đơn kỳ {data.thang_nam}</span></Link>
         <Link to={billingUrl} className="dash-kpi"><div className="dash-kpi-label">Công nợ còn lại <i className="dash-dot amber" /></div><strong>{money(data.tong_con_no)}</strong><span>{data.so_hoa_don_qua_han} hóa đơn quá hạn trong kỳ</span></Link>
-        <Link to="/khu-phong" className="dash-kpi"><div className="dash-kpi-label">Phòng đang thuê <i className="dash-dot" /></div><strong>{data.phong_dang_thue}<small> / {data.tong_so_phong} phòng</small></strong><span>{data.phong_trong} phòng trống · {occupancy}% lấp đầy hiện tại</span></Link>
+        <Link to={roomsUrl} className="dash-kpi"><div className="dash-kpi-label">Phòng đang thuê <i className="dash-dot" /></div><strong>{data.phong_dang_thue}<small> / {data.tong_so_phong} phòng</small></strong><span>{data.phong_trong} phòng trống · {occupancy}% lấp đầy hiện tại</span></Link>
         <Link to="/issue-management" className="dash-kpi"><div className="dash-kpi-label">Sự cố đang mở <i className="dash-dot blue" /></div><strong>{data.so_su_co_dang_mo}<small> yêu cầu</small></strong><span>Chờ tiếp nhận, đang xử lý hoặc còn vướng mắc</span></Link>
       </section>
       <div className="dash-two-columns">
@@ -33,7 +34,7 @@ export default function StaffDashboard() {
           <div className="dash-money-legend"><div><span><i className="dash-dot" />Đã thu</span><strong>{money(data.tong_da_thu)}</strong></div><div><span><i className="dash-dot amber" />Còn phải thu</span><strong>{money(data.tong_con_no)}</strong></div></div>
           <p className="dash-footnote">Ghi nhận các khoản đã được duyệt, bao gồm thanh toán một phần.</p>
         </section>
-        <section className="dash-panel"><div className="dash-panel-heading"><div><h2>Tình trạng phòng</h2><p>Số liệu hiện tại của khu đang chọn</p></div><Link className="dash-text-link" to="/khu-phong">Xem phòng ↗</Link></div>
+        <section className="dash-panel"><div className="dash-panel-heading"><div><h2>Tình trạng phòng</h2><p>Số liệu hiện tại của khu đang chọn</p></div><Link className="dash-text-link" to={roomsUrl}>Xem phòng ↗</Link></div>
           <div className="dash-occupancy"><div className="dash-ring" role="img" aria-label={`${occupancy}% phòng đang thuê`} style={{ background: `conic-gradient(#147d64 0% ${occupancy}%, #e8eeeb ${occupancy}% 100%)` }}><div><strong>{data.tong_so_phong ? `${occupancy}%` : '—'}</strong><span>Lấp đầy</span></div></div><dl className="dash-room-legend">{[['Đang thuê', data.phong_dang_thue, ''], ['Còn trống', data.phong_trong, 'light'], ['Đang bảo trì', data.phong_bao_tri, 'amber']].map(([label, count, tone]) => <div key={label}><dt><i className={`dash-dot ${tone}`} />{label}</dt><dd>{count}<span> phòng</span></dd></div>)}</dl></div>
         </section>
       </div>
