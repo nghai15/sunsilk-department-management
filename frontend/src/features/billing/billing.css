@@ -57,6 +57,7 @@
 @media(max-width:760px){.tenant-billing{padding:0 0 16px}.billing-submit{bottom:8px}}
 
 @media (max-width: 640px) {
+  .tenant-billing { padding-inline: var(--mobile-page-gutter, 16px); }
   .tenant-billing.tenant-invoices { padding-block: 8px 24px; }
   .tenant-invoices .billing-title { gap: 12px; padding-bottom: 16px; }
   .tenant-invoices .meter-card { padding: 16px; }

@@ -42,7 +42,6 @@ export default function TenantContractPage() {
   }, [user, revision])
   const term = contract ? contractTerm(contract.trang_thai, contract.ngay_ket_thuc, currentDay) : null
   return <main className="tenant-mobile-page mx-auto max-w-4xl px-4 py-5 sm:p-8">
-    <p className="text-[10px] font-bold tracking-[.2em] text-[#648476]">SUNSILK / HỢP ĐỒNG</p>
     <h1 className="tenant-mobile-title mt-2 text-3xl font-semibold tracking-tight">Hợp đồng của bạn</h1>
     <p className="mt-2 mb-5 text-sm text-gray-600 sm:mb-7">Thông tin thuê phòng và thời hạn hợp đồng.</p>
     {loading ? <p role="status" className="rounded-2xl border border-gray-200 bg-white p-8">Đang tải hợp đồng…</p> : error ? <div role="alert" className="rounded-xl bg-red-50 p-5 text-sm text-red-700">{error}<button className="ml-3 underline" onClick={() => { setLoading(true); setRevision(n => n + 1) }}>Thử lại</button></div> : !contract ? <section className="rounded-2xl border border-gray-200 bg-white p-8"><h2 className="font-semibold">Chưa có hợp đồng thuê</h2><p className="mt-2 text-sm text-gray-500">Liên hệ chủ trọ hoặc quản trị viên để được cập nhật hợp đồng.</p></section> : <>

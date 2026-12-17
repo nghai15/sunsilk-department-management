@@ -134,7 +134,6 @@ export function TenantBillingFlow({ config, onSubmit, onPaymentUpdated, demo = f
     </>}
     <div className="billing-title">
       <div>
-        <p className="eyebrow">ĐIỆN NƯỚC & THANH TOÁN</p>
         <h1 ref={heading} tabIndex={-1}>{bill ? 'Hóa đơn của bạn' : `Ghi chỉ số tháng ${config.period}`}</h1>
         <p>{config.property} <span className="dot">·</span> Phòng {config.room}</p>
       </div>
